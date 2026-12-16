@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>提醒设置 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 「提醒设置」页（2026-12-15 按用户给的系统闹钟编辑页重做）。
+     用户原话：「这个定时设置还是太鸡肋了，需要优化」「标题改为提醒设置」
+     「右上角飞机图标可以改为小包的形象」「提醒那栏中可以选择消息提醒和闹铃提醒」。
+     版式照闹钟编辑页：顶栏（返回 / 标题 / 小包头像）→ 很大的时间 →
+     行式设置（标题 / 提醒 / 震动 / 时间 / 重复 / 日期）→ 存下。
+     为什么整页换掉：上一版把时间藏在弹层里、把「事」当成解析结果只读展示，
+     老人说一句「11」就被记成事「11」，连标题都改不了 —— 像选时间的东西，
+     就得每一样都能自己定。 */
+
+  /* 没有提醒时：页面中间只留一行话，别的什么都不放（2026-12-15 用户原话
+     「内容全删，只保留右下角加号按键，当没有设置提醒时，显示一行
+     点击右下角设置提醒」）。两边短线像说明书的图注。 */
+  .ehint {
+    margin: auto 0; padding: 0 6px 8vh;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-size: var(--fs-base); font-weight: 700; color: var(--ink-2);
+    letter-spacing: .5px; text-align: center;
+  }
+  .ehint::before, .ehint::after {
+    content: ""; width: 26px; height: 2px; flex: 0 0 auto;
+    background: var(--line-2);
+  }
+  .ehint[hidden] { display: none; }
+  .section-title[hidden] { display: none; }
+
+  .mlist { display: flex; flex-direction: column; gap: 12px; }
+  .memo { display: flex; flex-direction: column; gap: 6px; border-left: 6px solid var(--brand); }
+  .memo .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .memo .when { font-size: var(--fs-lg); font-weight: 900; color: var(--ink); }
+  .memo .tag {
+    font-size: var(--fs-sm); font-weight: 800;
+    padding: 0 0 1px; border-bottom: 2px solid var(--line-2);
+    color: var(--ink-2);
+  }
+  .memo .tag.alarm { color: var(--brand); border-bottom-color: var(--brand); }
+  .memo .what { font-size: var(--fs-base); font-weight: 800; word-break: break-word; }
+  .memo .detail { font-size: var(--fs-sm); color: var(--ink-2); }
+  .memo .ops { display: flex; gap: 10px; margin-top: 6px; }
+  .memo .ops button {
+    flex: 1 1 0; min-height: var(--tap); border-radius: 12px;
+    border: 2px solid var(--line-2); background: var(--bg);
+    color: var(--ink); font-family: inherit;
+    font-size: var(--fs-base); font-weight: 700;
+  }
+  .memo .ops button[data-act="del"] { color: var(--danger); }
+  .memo.done { opacity: .72; border-left-color: var(--line-3); }
+  .memo.done .when { color: var(--ink-2); }
+
+  /* 右下角圆「＋」：手动加一条（参考图里那颗粉色圆键）。
+     和社区页的 .fabplus 同一个意思，但这页没有底栏，所以贴得更低。 */
+  .mfab {
+    position: absolute; right: 18px;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0));
+    width: 66px; height: 66px;
+    border: 2px solid var(--brand-lo); border-radius: 50%;
+    background: var(--brand); color: #fff;
+    display: grid; place-items: center;
+    font-size: 42px; font-weight: 400; line-height: .9; padding-bottom: 4px;
+    box-shadow: inset 0 4px 0 var(--brand-hi), inset 0 -5px 0 var(--brand-lo), 3px 4px 0 rgba(41, 34, 24, .2);
+    cursor: pointer; z-index: 30;
+  }
+  .mfab:active { transform: translateY(2px); }
+
+  /* ── 提醒设置弹层（整屏高的那一版，照系统闹钟编辑页）────────────── */
+  .sheet.remind .box {
+    height: 93vh; max-height: 93vh;
+    display: flex; flex-direction: column;
+    padding: 0; overflow: hidden;
+    border-radius: 22px 22px 0 0;
+  }
+  .rtop {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 2px solid var(--line);
+    box-shadow: 0 4px 0 -2px var(--line-3);
+    background: var(--bg);
+  }
+  .rtop h3 {
+    flex: 1 1 auto; margin: 0; text-align: center;
+    font-size: var(--fs-lg); font-weight: 800; letter-spacing: 1px;
+  }
+  .rtop .rback {
+    flex: 0 0 auto;
+    min-width: var(--tap); min-height: var(--tap);
+    border: 2px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--ink);
+    font-size: 28px; font-weight: 800; line-height: 1;
+    box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+  }
+  .rtop .rback:active { transform: translateY(2px); box-shadow: none; }
+  /* 右上角：小包的头像（用户要求把参考图里的纸飞机换成小包） */
+  .rmascot {
+    flex: 0 0 auto;
+    width: var(--tap); height: var(--tap);
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: var(--brand-soft); color: var(--brand);
+    border: 2px solid var(--line-2);
+  }
+  .rmascot .svgi { width: 32px; height: 32px; }
+
+  .rbody {
+    flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 8px 16px 12px;
+  }
+  /* 大时间是一块能按的「闹钟面板」：纸卡 + 硬边，时间下面那枚
+     浅橘胶囊才是「点这里改时间」的明示（原来是一行棕字，看着像附注）。 */
+  .rhero {
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+    width: 100%; padding: 4px 10px 6px;
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: 3px 3px 0 rgba(41, 34, 24, .10);
+    color: var(--ink);
+    font-family: inherit; cursor: pointer;
+  }
+  .rhero:active { transform: translateY(2px); box-shadow: 1px 1px 0 rgba(41, 34, 24, .10); }
+  .rhero .rtime-big {
+    font-size: clamp(56px, 16.5vw, 68px);
+    font-weight: 800; line-height: 1.02; letter-spacing: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+  .rhero .rsub { font-size: var(--fs-base); font-weight: 700; color: var(--ink-2); line-height: 1.3; }
+  .rhero .rtap {
+    margin-top: 5px;
+    display: inline-flex; align-items: center; gap: 4px;
+    min-height: 34px; padding: 0 14px; border-radius: 999px;
+    background: var(--brand-soft); border: 1.5px solid var(--brand);
+    color: var(--brand); font-size: var(--fs-sm); font-weight: 800;
+  }
+  .rhero .rtap::after { content: "▾"; font-size: 14px; }
+  .rhero[aria-expanded="true"] .rtap::after { content: "▴"; }
+
+  .rcomposer { margin: 8px 0; }
+
+  .rlist {
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    padding: 0 14px;
+    box-shadow: 3px 3px 0 rgba(41, 34, 24, .10);
+  }
+  .rrow {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 56px;
+    border-bottom: 1px solid var(--line-3);
+  }
+  .rrow:last-child { border-bottom: none; }
+  .rrow .rl {
+    flex: 0 0 64px;
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: var(--fs-base); font-weight: 700; color: var(--ink);
+  }
+  /* 标题输入框：做成一道看得见的凹槽（原来是没框的右对齐字，
+     看着像标签不像能填的地方）。 */
+  .rrow .rv-in {
+    flex: 1 1 auto; min-width: 0; min-height: 46px;
+    padding: 0 12px;
+    border: 2px solid var(--line-2); border-radius: 10px;
+    background: var(--bg); text-align: left;
+    font-family: inherit; font-size: var(--fs-base); font-weight: 700; color: var(--ink);
+    box-shadow: inset 0 2px 0 var(--line-3);
+  }
+  .rrow .rv-in::placeholder { color: var(--ink-3); font-weight: 600; }
+  .rrow .rv-in:focus { outline: 3px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+
+  .rseg { margin-left: auto; display: flex; gap: 6px; }
+  .rseg button {
+    min-height: 48px; padding: 0 8px;
+    border: 2px solid var(--line-2); border-radius: 12px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 700;
+    box-shadow: inset 0 2px 0 var(--line-3);
+  }
+  .rseg button[aria-checked="true"] {
+    background: var(--brand-soft); border-color: var(--brand); font-weight: 800;
+    color: var(--ink);
+    box-shadow: inset 0 -3px 0 var(--brand-hi);
+  }
+  /* 两种提醒方式的解释：贴在「提醒」那一行下面，左边一道橘色竖线，
+     像说明书的边注，不再跟上下行抢分隔线。 */
+  .rnote {
+    font-size: var(--fs-sm); color: var(--ink);
+    margin: 0 0 2px; padding: 6px 10px 8px 12px;
+    border-left: 4px solid var(--brand-hi);
+    background: var(--brand-soft);
+    border-radius: 0 10px 10px 0;
+    line-height: 1.5;
+    min-height: 52px;
+  }
+
+  .rsw {
+    margin-left: auto; position: relative;
+    width: 62px; height: 36px; padding: 0;
+    border: 2px solid var(--line-2); border-radius: 999px;
+    background: var(--bg-2);
+  }
+  .rsw .rknob {
+    position: absolute; top: 3px; left: 3px;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--card); border: 2px solid var(--line-2);
+    transition: left .12s linear;
+  }
+  .rsw[aria-checked="true"] { background: var(--brand); border-color: var(--brand); }
+  .rsw[aria-checked="true"] .rknob { left: 29px; border-color: var(--brand); }
+
+  .rdays { margin-left: auto; display: flex; gap: 6px; }
+  .rdays button {
+    min-height: 44px; padding: 0 10px;
+    border: 2px solid var(--line-2); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700;
+  }
+  .rdays button[aria-pressed="true"] {
+    background: var(--brand-soft); border-color: var(--brand); font-weight: 800;
+  }
+
+  /* 时间选择（2026-12-12 起，2026-12-14 换成滚轮）：
+     现在收在弹层里，点顶上那个大时间或「时间」那一行才展开。
+     滚一下 / 点一格都能定，下面还有 ±1 小时 / ±5 分微调。 */
+  .whenbox { padding: 8px 0 2px; }
+  .whenbox[hidden] { display: none; }
+  .whenbox .wlab {
+    font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2);
+    padding: 8px 0 6px;
+  }
+  .whenbox .wrow { display: flex; flex-wrap: wrap; gap: 8px; }
+  .whenbox .wrow button {
+    flex: 1 1 auto; min-height: var(--tap); padding: 0 14px; border-radius: 12px;
+    border: 2px solid var(--line-2); background: var(--bg);
+    color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
+    font-family: inherit;
+  }
+  .wclock {
+    position: relative;
+    display: flex; align-items: stretch; justify-content: center;
+    gap: 6px; height: 156px; margin: 2px 0 4px;
+    border: 2px solid var(--line-2); border-radius: 14px;
+    background: var(--card);
+    overflow: hidden;
+  }
+  .wclock .whilite {
+    position: absolute; left: 8px; right: 8px; top: 50%;
+    height: 52px; margin-top: -26px;
+    border-top: 2px solid var(--brand);
+    border-bottom: 2px solid var(--brand);
+    background: var(--brand-soft);
+    border-radius: 10px;
+    pointer-events: none;
+  }
+  .wclock .wcolon {
+    align-self: center; font-size: var(--fs-lg); font-weight: 900;
+    color: var(--ink-2); padding-bottom: 2px;
+  }
+  .wcol {
+    flex: 0 0 92px; height: 100%; overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    /* 上下各留 52px，让第一格和最后一格也能停到中间那条带上。 */
+    padding: 52px 0;
+    position: relative;
+    z-index: 1;
+  }
+  .wcol::-webkit-scrollbar { display: none; }
+  .wcol button {
+    display: block; width: 100%; height: 52px; min-height: 0;
+    border: 0; border-radius: 0; background: none;
+    font-family: inherit; font-size: var(--fs-lg); font-weight: 700;
+    color: var(--ink-3);
+    scroll-snap-align: center;
+    cursor: pointer;
+  }
+  .wcol button[aria-selected="true"] { color: var(--ink); font-weight: 900; }
+  .whenbox .wtune button { flex: 1 1 40%; font-size: var(--fs-sm); }
+  .whenbox .wprev {
+    margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+    background: var(--bg); border: 1px dashed var(--line-2);
+    font-size: var(--fs-base); font-weight: 800; color: var(--ink);
+  }
+  /* 保存键与脚注固定在弹层底部：不管滚轮展开多高，「存下」永远够得着。 */
+  .rfoot {
+    flex: 0 0 auto;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0));
+    background: var(--bg);
+    border-top: 1.5px solid var(--line-3);
+  }
+  .rsave { margin-top: 0; }
+  .rfootnote {
+    margin: 6px 0 0; font-size: var(--fs-sm); color: var(--ink-3);
+    text-align: center; line-height: 1.5;
+  }
+
+  /* ── 到点：消息提醒（不打扰，不响不震，只在顶上悄悄留一条）──── */
+  .msgbar {
+    position: absolute; left: 12px; right: 12px; top: 12px; z-index: 70;
+    display: none; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    border: 2px solid var(--line); border-radius: 14px;
+    background: var(--card);
+    box-shadow: 4px 4px 0 rgba(41, 34, 24, .18);
+  }
+  .msgbar.on { display: flex; }
+  .msgbar .svgi { width: 24px; height: 24px; color: var(--brand); flex: 0 0 auto; }
+  .msgbar .mtext { flex: 1 1 auto; font-size: var(--fs-base); font-weight: 700; line-height: 1.4; }
+  .msgbar button {
+    flex: 0 0 auto; min-height: 44px; padding: 0 12px;
+    border: 2px solid var(--line-2); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700;
+  }
+
+  /* ── 到点：闹铃提醒（响铃 + 震动，得按一下才停）────────────── */
+  .alarmpop {
+    position: absolute; inset: 0; z-index: 80;
+    display: none; place-items: center;
+    padding: 22px;
+    background: rgba(30, 26, 20, .88);
+  }
+  .alarmpop.on { display: grid; }
+  .alarmpop .abox {
+    width: 100%;
+    padding: 26px 20px 22px;
+    border-radius: 22px;
+    background: var(--bg);
+    border: 2px solid var(--line);
+    text-align: center;
+    box-shadow: 0 10px 0 rgba(0, 0, 0, .25);
+  }
+  .alarmpop .atag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: var(--fs-sm); font-weight: 800; color: var(--brand);
+  }
+  .alarmpop .atag .svgi { width: 20px; height: 20px; }
+  .alarmpop .atime {
+    margin-top: 6px;
+    font-size: clamp(58px, 18vw, 76px); font-weight: 800; line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  .alarmpop .atitle {
+    margin: 6px 0 20px;
+    font-size: var(--fs-lg); font-weight: 800; line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <a class="iconbtn" href="chat.html?v=__V__" aria-label="返回">返回</a>
+    <h1>提醒设置</h1>
+    <span class="rmascot" aria-hidden="true"><span class="svgi" data-ic="elf"></span></span>
+  </header>
+
+  <main class="page">
+    <!-- 没有提醒时就只留这一行（2026-12-15 用户原话：内容全删，
+         只保留右下角加号按键，没有设置提醒时显示一行提示）。 -->
+    <div class="ehint" id="emptyHint">点击右下角设置提醒</div>
+
+    <div class="section-title" id="upTitle" hidden>我记着的</div>
+    <div id="upcoming" class="mlist"></div>
+
+    <div class="section-title" id="pastTitle" hidden>已经提醒过的</div>
+    <div id="past" class="mlist"></div>
+  </main>
+
+  <!-- 右下角圆「＋」：自己定时间加一条（参考图里那颗圆键） -->
+  <button class="mfab" id="addFab" type="button" aria-label="手动加一条提醒">＋</button>
+
+  <!-- 提醒设置（新建与修改共用这一个，2026-12-15 重做）：
+       参考系统闹钟编辑页 —— 顶栏 返回 / 提醒设置 / 小包头像；
+       很大的时间；一行一样设置：标题 / 提醒 / 震动 / 时间 / 重复 / 日期。
+       旧版有两个弹层（新建一个、改时间一个）各用一套控件，
+       现在只剩这一个：新建和修改走同一套，不搞两套标准。 -->
+  <div class="sheet remind" id="sheetAdd">
+    <div class="box">
+      <header class="rtop">
+        <button type="button" class="rback" id="addCancel" aria-label="返回">←</button>
+        <h3>提醒设置</h3>
+        <span class="rmascot" aria-hidden="true"><span class="svgi" data-ic="elf"></span></span>
+      </header>
+
+      <div class="rbody">
+        <button type="button" class="rhero" id="pWhen" aria-expanded="false" aria-label="点一下改时间">
+          <span class="rtime-big" id="pBig">—</span>
+          <span class="rsub" id="pSub">—</span>
+          <span class="rtap" id="pTap"><span id="pTapText">点这里改时间</span></span>
+        </button>
+
+        <!-- 时间滚轮：紧挨着大时间展开，点开就在眼皮底下（原来排在最后，
+             点完还得往下找）。老人在弹窗里点原生时间框，先出系统对话框、
+             再拨、再点确定，三步下来他往往直接按「算了」。
+             滚轮摆在这一屏里，滑就行；点一格也认。 -->
+        <div class="whenbox" id="pBox" hidden>
+          <div class="wlab">几点几分（上下滑，中间那格算数）</div>
+          <div class="wclock">
+            <div class="whilite" aria-hidden="true"></div>
+            <div class="wcol" id="pRollH" role="listbox" aria-label="几点"></div>
+            <span class="wcolon" aria-hidden="true">:</span>
+            <div class="wcol" id="pRollM" role="listbox" aria-label="几分"></div>
+          </div>
+          <div class="wrow wtune" id="pTune">
+            <button type="button" data-tune="h-1">−1 小时</button>
+            <button type="button" data-tune="h+1">+1 小时</button>
+            <button type="button" data-tune="m-5">−5 分</button>
+            <button type="button" data-tune="m+5">+5 分</button>
+          </div>
+          <div class="wprev" id="pPrev">—</div>
+        </div>
+
+        <div class="rcomposer" id="composer"></div>
+
+        <div class="rlist">
+          <div class="rrow">
+            <label class="rl" for="pWhat">标题</label>
+            <input class="rv-in" id="pWhat" type="text" maxlength="16" placeholder="要提醒您做什么" autocomplete="off">
+          </div>
+          <div class="rrow">
+            <span class="rl">提醒</span>
+            <div class="rseg" id="pMode" role="radiogroup" aria-label="用什么方式提醒您">
+              <button type="button" role="radio" data-mode="msg" aria-checked="true">消息提醒</button>
+              <button type="button" role="radio" data-mode="alarm" aria-checked="false">闹铃提醒</button>
+            </div>
+          </div>
+          <div class="rnote" id="pModeHint">消息提醒：到点了不响也不震，只在屏幕上悄悄留一条，不打扰您。</div>
+
+          <div class="rrow">
+            <span class="rl">震动</span>
+            <button type="button" class="rsw" id="pVib" role="switch" aria-checked="true" aria-label="到点震动"><span class="rknob"></span></button>
+          </div>
+
+          <div class="rrow">
+            <span class="rl">重复</span>
+            <button type="button" class="rsw" id="pRepeat" role="switch" aria-checked="false" aria-label="每天重复"><span class="rknob"></span></button>
+          </div>
+
+          <div class="rrow">
+            <span class="rl">日期</span>
+            <div class="rdays" id="pDays">
+              <button type="button" data-off="0">今天</button>
+              <button type="button" data-off="1">明天</button>
+              <button type="button" data-off="2">后天</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rfoot">
+        <button class="btn primary rsave" id="addSave" type="button" disabled>存下</button>
+        <p class="rfootnote">网页版要把这一页开着，到点才提醒得到您。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 删除二次确认：算了在左，删掉在右 -->
+  <div class="sheet" id="sheetDel">
+    <div class="box">
+      <h3>这条不记了？</h3>
+      <p id="delWhat">删了就不提醒了，也不会留着。</p>
+      <div class="row">
+        <button class="btn" id="delCancel" type="button">算了</button>
+        <button class="btn danger" id="delOk" type="button">删掉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 到点：消息提醒（不打扰，不响不震，只在顶上留一条） -->
+  <div class="msgbar" id="msgBar" role="status">
+    <span class="svgi" data-ic="memo" aria-hidden="true"></span>
+    <span class="mtext" id="msgBarText"></span>
+    <button type="button" id="msgBarX">知道了</button>
+  </div>
+
+  <!-- 到点：闹铃提醒（响铃 + 震动，得按一下才停） -->
+  <div class="alarmpop" id="alarmPop" role="alertdialog" aria-modal="true" aria-labelledby="alarmTitle">
+    <div class="abox">
+      <div class="atag"><span class="svgi" data-ic="elf" aria-hidden="true"></span> 闹铃提醒</div>
+      <div class="atime" id="alarmTime">08:00</div>
+      <div class="atitle" id="alarmTitle"></div>
+      <button class="btn primary" id="alarmStop" type="button">知道了，不响了</button>
+    </div>
+  </div>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  document.documentElement.setAttribute("data-fs", YL_LS.get("ylzs_fs") || "large");
+
+  var KEY = "ylzs_memos";
+  var STATE = { parsed: null, delId: null, editId: null };
+
+  /* ── 时间：只处理老人真会说的那几种说法 ──────────────
+     真实实现走 algo/timeparse.py（parse_time），返回 datetime + raw_span。
+     这里只做演示用的三项：哪天、上午/下午/晚上、几点。 */
+  function pad(n) { return ("0" + n).slice(-2); }
+  function dayStart(offset) {
+    var d = new Date();
+    d.setDate(d.getDate() + offset);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  function atMin(offset, hour, min) {
+    var d = dayStart(offset);
+    d.setHours(hour, min || 0, 0, 0);
+    return d;
+  }
+  /* 老签名留着：别的地方还在用「几天后的整点」。 */
+  function at(offset, hour) { return atMin(offset, hour, 0); }
+
+  /* ── 方言：先翻译，再解析（2026-12-12）─────────────────────
+     用户原话：「识别不动方言，这种问题很重，老人说话都是带口音或者爱打方言，
+     有些地方语言还爱用倒装，必须补上」。截图里他说的是「明头晚九点要吃补剂」，
+     我们记成「今天 · 早上 8:00」—— 三处全错：哪天、哪个时段、整点。
+     做法跟后端 norm.flip 一样：**只生成副本，不改原话**。
+     表按「先长后短」排：明头晚 → 明天晚上，不能先被「明头」吃掉。 */
+  var DIA = [
+    [/明头晚|明儿晚|明儿黑|明儿个晚|赶明儿晚|明儿晚上|明晚/, "明天晚上"],
+    [/今儿黑|今儿晚|今个晚/, "今天晚上"],
+    [/明头早|明儿早|明儿个早/, "明天早上"],
+    /* 「明日头」中间多一个「日」，上面那条「明头」匹配不到，
+       于是 off 落成 0（今天），再配上「凌晨」没被当成时段 → 5 点被加成
+       下午 17 点。一句话三处错。方言里「明日头」「明儿个头」都有人说。 */
+    [/明日头|明日个|明儿个头/, "明天"],
+    [/明头|明儿个|明儿|赶明儿|明个/, "明天"],
+    [/今儿个|今个|今儿/, "今天"],
+    [/夜儿个|夜个|夜儿|昨儿个|昨儿/, "昨天"],
+    [/大后儿个|大后个|大后儿|大后天/, "大后天"],
+    [/后儿个|后儿|后个/, "后天"],
+    [/大前儿个|大前儿/, "前天"],
+    [/大清早|清早|早起|早清/, "早上"],
+    [/晌午头|晌午/, "中午"],
+    [/后半晌|后晌午|后晌/, "下午"],
+    [/黑价|黑家|黑喽|挨黑|傍黑|擦黑|晚夕/, "晚上"]
+  ];
+  function deDia(t) {
+    var s = String(t);
+    for (var i = 0; i < DIA.length; i++) s = s.replace(DIA[i][0], DIA[i][1]);
+    return s;
+  }
+
+  /* 中文数字 → 阿拉伯，只做到「二十三」这一档（老人说时间不会更大）。 */
+  var CN = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  function cn2num(s) {
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    if (s === "十") return 10;
+    if (s.length === 1) return CN[s] === undefined ? null : CN[s];
+    if (s.length === 2 && s.charAt(1) === "十") return (CN[s.charAt(0)] || 0) * 10;
+    if (s.length === 2 && s.charAt(0) === "十") return 10 + (CN[s.charAt(1)] || 0);
+    if (s.length === 3 && s.charAt(1) === "十") {
+      return (CN[s.charAt(0)] || 0) * 10 + (CN[s.charAt(2)] || 0);
+    }
+    return null;
+  }
+
+  var NUMRE = "\\d{1,2}|[零一二两三四五六七八九十]{1,3}";
+  /* 几点几分（含「半」「一刻」「三刻」）。时段和数字打架时以时段为准：
+     「晚上九点」是 21:00，不是 09:00。 */
+  function pickHourMin(t) {
+    var part = "";
+    /* 「凌晨」「后半夜」「半夜」单立一类：老人说「凌晨」就是 0–5 点，不加 12。 */
+    if (/凌晨|后半夜|半夜/.test(t)) part = "night";
+    else if (/早上|早晨|清早|早起|上午/.test(t)) part = "am";
+    else if (/中午|晌午/.test(t)) part = "noon";
+    else if (/下午|后晌/.test(t)) part = "pm";
+    else if (/晚上|傍晚|夜里/.test(t)) part = "pm";
+
+    var h = null;
+    var m = 0;
+    var c = t.match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+    if (c) {
+      h = parseInt(c[1], 10);
+      m = parseInt(c[2], 10);
+    }
+    if (h === null) {
+      var hh = t.match(new RegExp("(" + NUMRE + ")\\s*[点时]"));
+      if (hh) h = cn2num(hh[1]);
+      var mm = t.match(new RegExp("[点时]\\s*(半|一刻|三刻|(" + NUMRE + ")\\s*分?)"));
+      if (mm) {
+        if (mm[1] === "半") m = 30;
+        else if (mm[1] === "一刻") m = 15;
+        else if (mm[1] === "三刻") m = 45;
+        else if (mm[2]) m = cn2num(mm[2]) || 0;
+      }
+    }
+    if (h === null || isNaN(h)) {
+      if (part === "am") h = 8;
+      else if (part === "noon") h = 12;
+      else if (part === "pm") h = 19;
+      else if (part === "night") h = 2;   /* 只说「凌晨」没说几点：按两点，不按八点 */
+      else h = 8;
+    }
+    h = Math.max(0, Math.min(23, h));
+    m = Math.max(0, Math.min(59, m || 0));
+    if ((part === "pm" || part === "noon") && h < 12) h += 12;
+    /* 没给时段又说「三点」：老人的三点指下午三点的多，凌晨三点他一定说「夜里」。 */
+    if (!part && h < 6) h += 12;
+    return { h: h, m: m, part: part };
+  }
+
+  function parseSay(text) {
+    var t0 = deDia(text);              /* 副本：只用来算，不改原话 */
+    var off = 0;
+    if (/大后天/.test(t0)) off = 3;
+    else if (/后天/.test(t0)) off = 2;
+    else if (/明天/.test(t0)) off = 1;
+    else if (/今天/.test(t0)) off = 0;
+    else if (/昨天|前天/.test(t0)) off = 0;
+
+    var hm = pickHourMin(t0);
+    var hour = hm.h, min = hm.m;
+
+    var what = "提醒您一件事";
+    var table = [
+      [/吃药|降压药|药/, "吃药"],
+      [/量血压|血压/, "量血压"],
+      [/交电费|电费/, "交电费"],
+      [/交水费|水费/, "交水费"],
+      [/复查|复诊|医院/, "去医院复查"],
+      [/买菜|买点菜/, "买菜"],
+      [/取快递|快递/, "取快递"],
+      [/打电话|打个电话/, "打电话"]
+    ];
+    for (var i = 0; i < table.length; i++) {
+      if (table[i][0].test(t0)) { what = table[i][1]; break; }
+    }
+
+    /* 表里没收录的事：把他原话里的时间词和「提醒我 / 记得 / 别忘」这些
+       壳子剥掉，剩下的就是他要去办的那件事。剥完不足两个字才放弃。 */
+    if (what === "提醒您一件事") {
+      var t = String(t0)
+        .replace(/大后天|后天|明天|今天|昨天|前天/g, "")
+        .replace(/早上|早晨|清早|早起|上午|中午|晌午|下午|后晌|晚上|傍晚|凌晨|后半夜|半夜|夜里/g, "")
+        .replace(/(?:\d{1,2}|[一二三四五六七八九十两])\s*[点:：]\s*(?:半|一刻|三刻|\d{0,2})\s*分?/g, "")
+        .replace(/提醒我一下|提醒我|提醒一下|提醒|记得|别忘[了记]?/g, "")
+        .replace(/帮我|麻烦您?|替我/g, "")
+        .replace(/^[要我去说请那]+|[，,。.、\s]+/g, "")
+        .replace(/[，,。.、\s]+/g, "");
+      /* 只剩数字或标点的（比如老人只说了「11」）：不把它当成事，
+         留给标题栏自己填 —— 新弹层里标题能直接改。 */
+      if (t.length >= 2 && !/^[\d:：点分半]+$/.test(t)) what = t.slice(0, 12);
+    }
+
+    var when = atMin(off, hour, min);
+    return { when: when, off: off, hour: hour, min: min, what: what, raw: text };
+  }
+
+  /* 「明天」「早上」——顶上的大时间下面那一行要用，和列表里的说法同一套词。 */
+  function dayWord(d) {
+    var t = new Date();
+    var a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var b = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    var diff = Math.round((a - b) / 86400000);
+    if (diff === 0) return "今天";
+    if (diff === 1) return "明天";
+    if (diff === 2) return "后天";
+    if (diff === -1) return "昨天";
+    if (diff === -2) return "前天";
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  }
+  function partWord(h) {
+    return h < 11 ? "早上" : h < 13 ? "中午" : h < 18 ? "下午" : "晚上";
+  }
+
+  /* 「明天 · 早上 8:00」——老人念得出来的一句话，不是 2026-11-17T08:00 */
+  function label(d) {
+    var h = d.getHours();
+    /* 换成 12 小时制：老人不说「晚上 20 点」，只说「晚上 8 点」 */
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    var mm = d.getMinutes();
+    return dayWord(d) + " · " + partWord(h) + " " + h12 + ":" + (mm < 10 ? "0" + mm : mm);
+  }
+
+  /* ── 时间小面板：哪天 + 时分（新建与修改共用这一个选择器）───────
+     2026-12-12 用户要求「具体到分钟」之后做的；2026-12-15 统一成一个
+     提醒设置弹层，新建和修改不再各写一套。 */
+  function makePicker(prefix, onChange) {
+    var days = document.getElementById(prefix + "Days");
+    var hourCol = document.getElementById(prefix + "RollH");
+    var minCol = document.getElementById(prefix + "RollM");
+    var tune = document.getElementById(prefix + "Tune");
+    var prev = document.getElementById(prefix + "Prev");
+    var cur = { off: 0, h: 8, m: 0 };
+    /* 一格 52px，跟样式里 .wcol button 的高度是同一个数 ——
+       改一处必改另一处，否则算出来的「第几格」整体偏半格。 */
+    var ROW = 52;
+
+    /* 两列一次填满 24 格、60 格。不做首尾循环。 */
+    function fill(col, n, lab) {
+      col.innerHTML = "";
+      for (var i = 0; i < n; i++) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = pad(i);
+        b.setAttribute("data-v", String(i));
+        b.setAttribute("role", "option");
+        b.setAttribute("aria-selected", "false");
+        b.setAttribute("aria-label", lab + " " + pad(i));
+        col.appendChild(b);
+      }
+    }
+    fill(hourCol, 24, "点");
+    fill(minCol, 60, "分");
+
+    function mark(col, v) {
+      var bs = col.querySelectorAll("button[data-v]");
+      for (var i = 0; i < bs.length; i++) {
+        bs[i].setAttribute("aria-selected",
+          String(parseInt(bs[i].getAttribute("data-v"), 10) === v));
+      }
+    }
+
+    var syncing = false;
+    function center(col, v) {
+      syncing = true;
+      col.scrollTop = v * ROW;
+      setTimeout(function () { syncing = false; }, 160);
+    }
+
+    function preview() {
+      prev.textContent = "定在：" + label(atMin(cur.off, cur.h, cur.m));
+      if (onChange) onChange();
+    }
+
+    function paint(reset) {
+      var bs = days.querySelectorAll("button[data-off]");
+      for (var i = 0; i < bs.length; i++) {
+        bs[i].setAttribute("aria-pressed",
+          String(parseInt(bs[i].getAttribute("data-off"), 10) === cur.off));
+      }
+      mark(hourCol, cur.h);
+      mark(minCol, cur.m);
+      if (reset !== false) {
+        center(hourCol, cur.h);
+        center(minCol, cur.m);
+      }
+      preview();
+    }
+
+    function settle(col, isHour) {
+      var v = Math.round(col.scrollTop / ROW);
+      v = Math.max(0, Math.min(isHour ? 23 : 59, v));
+      if (isHour) cur.h = v; else cur.m = v;
+      mark(col, v);
+      preview();
+    }
+    hourCol.addEventListener("scroll", function () {
+      if (syncing) return;
+      clearTimeout(hourCol._t);
+      hourCol._t = setTimeout(function () { settle(hourCol, true); }, 90);
+    });
+    minCol.addEventListener("scroll", function () {
+      if (syncing) return;
+      clearTimeout(minCol._t);
+      minCol._t = setTimeout(function () { settle(minCol, false); }, 90);
+    });
+    /* 点一格也认：老内核（微信 X5）滑不动的时候，点上还是能选。 */
+    [hourCol, minCol].forEach(function (col) {
+      col.addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("button[data-v]") : null;
+        if (!b) return;
+        var v = parseInt(b.getAttribute("data-v"), 10);
+        if (col === hourCol) cur.h = v; else cur.m = v;
+        paint(true);
+      });
+    });
+
+    function setTs(ts) {
+      var d = new Date(ts);
+      var t = new Date();
+      var a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      var b0 = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+      var off = Math.round((a - b0) / 86400000);
+      /* 过去的日子落回今天； overdue 由调用方拦，不在这里偷偷改成未来。 */
+      cur.off = off < 0 ? 0 : off;
+      cur.h = d.getHours();
+      cur.m = d.getMinutes();
+      paint(true);
+    }
+    function getTs() { return atMin(cur.off, cur.h, cur.m).getTime(); }
+    function step(k) {
+      if (k === "h-1") cur.h -= 1;
+      else if (k === "h+1") cur.h += 1;
+      else if (k === "m-5") cur.m -= 5;
+      else if (k === "m+5") cur.m += 5;
+      while (cur.m >= 60) { cur.m -= 60; cur.h += 1; }
+      while (cur.m < 0) { cur.m += 60; cur.h -= 1; }
+      while (cur.h >= 24) { cur.h -= 24; cur.off += 1; }
+      while (cur.h < 0) { cur.h += 24; cur.off = Math.max(0, cur.off - 1); }
+      paint(true);
+    }
+    days.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button[data-off]") : null;
+      if (!b) return;
+      cur.off = parseInt(b.getAttribute("data-off"), 10);
+      paint(false);
+    });
+    tune.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button[data-tune]") : null;
+      if (!b) return;
+      step(b.getAttribute("data-tune"));
+    });
+    paint(true);
+    return { paint: paint, setTs: setTs, getTs: getTs, cur: cur };
+  }
+
+  /* 顶上的大时间 + 哪一天那一行，跟着 picker 的当前值走。
+     （「时间 08:00 ›」那一行与大时间重复，2026-12-15 已删。） */
+  function syncHero() {
+    /* makePicker 首次 paint 时会回调到这里，那时 PICK 还没赋值（var 提升为 undefined） */
+    if (!PICK) return;
+    var c = PICK.cur;
+    var d = atMin(c.off, c.h, c.m);
+    document.getElementById("pBig").textContent = pad(c.h) + ":" + pad(c.m);
+    var rep = document.getElementById("pRepeat").getAttribute("aria-checked") === "true";
+    document.getElementById("pSub").textContent =
+      (rep ? "每天 · " : "") + dayWord(d) + " · " + partWord(c.h);
+  }
+
+  var PICK = makePicker("p", syncHero);
+
+  /* 默认时间：早上 8 点；当天 8 点已经过了就顺到明天 8 点 ——
+     点「存下」不该一上来就挨一句「这个点已经过去了」。 */
+  function defaultTs() {
+    var t = atMin(0, 8, 0).getTime();
+    if (t <= Date.now()) t = atMin(1, 8, 0).getTime();
+    return t;
+  }
+
+  /* ── 数据：第一打开就是空的，没有一条是我们编的 ─────────── */
+  function load() {
+    try {
+      var raw = YL_LS.get(KEY);
+      if (!raw) { save([]); return []; }
+      var v = JSON.parse(raw);
+      return Object.prototype.toString.call(v) === "[object Array]" ? v : [];
+    } catch (e) { return []; }
+  }
+  function save(list) { YL_LS.set(KEY, JSON.stringify(list)); }
+
+  var list = load();
+
+  /* ── 提醒方式 / 震动 / 重复：三个可改的设置项 ──────────────
+     用户原话：「提醒那栏中可以选择消息提醒和闹铃提醒，也就是一个不打扰的
+     系统消息提醒和一个闹钟提醒」。
+     两个选项必须真不一样（不然就是假开关）：
+       消息提醒 —— 到点不响不震，只在屏幕上悄悄留一条（.msgbar）；
+       闹铃提醒 —— 到点响铃 + 震动，得按一下才停（.alarmpop + Web Audio）。
+     老数据没有 mode 字段：按「消息提醒」算（不打扰优先）。 */
+  var MODE_NOTE = {
+    msg: "消息提醒：到点了不响也不震，只在屏幕上悄悄留一条，不打扰您。",
+    alarm: "闹铃提醒：到点会响铃，手机还会震一下，按一下才停。"
+  };
+  function curMode() {
+    var b = document.querySelector('#pMode button[aria-checked="true"]');
+    return (b && b.getAttribute("data-mode")) || "msg";
+  }
+  function setMode(mode) {
+    var bs = document.querySelectorAll("#pMode button[data-mode]");
+    for (var i = 0; i < bs.length; i++) {
+      bs[i].setAttribute("aria-checked", String(bs[i].getAttribute("data-mode") === mode));
+    }
+    document.getElementById("pModeHint").textContent = MODE_NOTE[mode] || MODE_NOTE.msg;
+  }
+  function setVib(on) {
+    document.getElementById("pVib").setAttribute("aria-checked", String(!!on));
+  }
+  function setRepeat(on) {
+    document.getElementById("pRepeat").setAttribute("aria-checked", String(!!on));
+    if (typeof syncHero === "function" && PICK) syncHero();
+  }
+
+  /* ── 列表渲染 ─────────────────────────────────────── */
+  function card(m) {
+    var now = Date.now();
+    var fired = m.fired || m.ts < now;
+    var d = document.createElement("div");
+    d.className = "card memo" + (fired ? " done" : "");
+
+    var head = document.createElement("div");
+    head.className = "head";
+    var w = document.createElement("span");
+    w.className = "when";
+    w.textContent = label(new Date(m.ts));
+    var tag = document.createElement("span");
+    tag.className = "tag" + (m.mode === "alarm" ? " alarm" : "");
+    tag.textContent = fired ? "已提醒" : (m.mode === "alarm" ? "闹铃" : "消息");
+    head.appendChild(w);
+    head.appendChild(tag);
+    d.appendChild(head);
+
+    var what = document.createElement("div");
+    what.className = "what";
+    what.textContent = m.what || "提醒您一件事";
+    d.appendChild(what);
+
+    if (fired) {
+      var f = document.createElement("div");
+      f.className = "detail";
+      f.textContent = "已经提醒过了";
+      d.appendChild(f);
+    } else if (m.repeat) {
+      var rd = document.createElement("div");
+      rd.className = "detail";
+      rd.textContent = "每天重复";
+      d.appendChild(rd);
+    }
+
+    var ops = document.createElement("div");
+    ops.className = "ops";
+    if (!fired) {
+      var b1 = document.createElement("button");
+      b1.type = "button";
+      b1.textContent = "改";
+      b1.addEventListener("click", function () { startEdit(m); });
+      ops.appendChild(b1);
+    }
+    var b2 = document.createElement("button");
+    b2.type = "button";
+    b2.dataset.act = "del";
+    b2.textContent = "删";
+    b2.addEventListener("click", function () {
+      STATE.delId = m.id;
+      document.getElementById("delWhat").textContent =
+        label(new Date(m.ts)) + " · " + (m.what || "提醒") + "，删了就不提醒了。";
+      open("sheetDel");
+    });
+    ops.appendChild(b2);
+    d.appendChild(ops);
+    return d;
+  }
+
+  function render() {
+    var up = document.getElementById("upcoming");
+    var pt = document.getElementById("past");
+    up.innerHTML = ""; pt.innerHTML = "";
+    var now = Date.now();
+    var a = list.filter(function (m) { return !(m.fired || m.ts < now); })
+                .sort(function (x, y) { return x.ts - y.ts; });
+    var b = list.filter(function (m) { return (m.fired || m.ts < now); })
+                .sort(function (x, y) { return y.ts - x.ts; });
+
+    /* 一条都没有：不出卡片、不出长段说明，只留一行「点击右下角设置提醒」。 */
+    var empty = !a.length && !b.length;
+    document.getElementById("emptyHint").hidden = !empty;
+    document.getElementById("upTitle").hidden = !a.length;
+    document.getElementById("pastTitle").hidden = !b.length;
+    a.forEach(function (m) { up.appendChild(card(m)); });
+    b.forEach(function (m) { pt.appendChild(card(m)); });
+  }
+
+  /* ── 弹层开关 ─────────────────────────────────────── */
+  function open(id) { document.getElementById(id).classList.add("on"); }
+  function close(id) { document.getElementById(id).classList.remove("on"); }
+  document.addEventListener("click", function (e) {
+    if (e.target.classList && e.target.classList.contains("sheet")) {
+      e.target.classList.remove("on");
+      /* 点空白关掉新建弹层，也要把上一次的解析一起清掉 ——
+         否则下次打开，输入框空着，底下还挂着上一句的「早上九点」。 */
+      if (e.target.id === "sheetAdd") resetAdd();
+    }
+  });
+
+  /* 时间滚轮展开 / 收起（点大时间、或点「时间」那一行都走这里）。 */
+  function toggleBox(force) {
+    var b = document.getElementById("pBox");
+    var willOpen = (force != null) ? force : b.hidden;
+    b.hidden = !willOpen;
+    document.getElementById("pWhen").setAttribute("aria-expanded", String(willOpen));
+    document.getElementById("pTapText").textContent = willOpen ? "收起时间滚轮" : "点这里改时间";
+    if (willOpen) {
+      PICK.paint();
+      if (b.scrollIntoView) { try { b.scrollIntoView({ block: "nearest" }); } catch (err) {} }
+    }
+  }
+
+  function syncSave() {
+    var s = document.getElementById("addSave");
+    var okv = document.getElementById("pWhat").value.trim().length > 0;
+    s.disabled = !okv;
+    s.style.opacity = okv ? "1" : ".5";
+  }
+
+  /* ── 新建 / 修改共用这一个弹层 ────────────────────── */
+  function resetAdd() {
+    STATE.parsed = null;
+    STATE.editId = null;
+    document.getElementById("pWhat").value = "";
+    setMode("msg");
+    setVib(true);
+    setRepeat(false);
+    var pb = document.getElementById("pBox");
+    if (pb) pb.hidden = true;
+    var pw = document.getElementById("pWhen");
+    if (pw) pw.setAttribute("aria-expanded", "false");
+    var pt = document.getElementById("pTapText");
+    if (pt) pt.textContent = "点这里改时间";
+    PICK.setTs(defaultTs());
+    syncHero();
+    syncSave();
+  }
+
+  function startEdit(m) {
+    STATE.editId = m.id;
+    document.getElementById("pWhat").value = (m.what || "").slice(0, 16);
+    setMode(m.mode === "alarm" ? "alarm" : "msg");
+    setVib(m.vibrate !== false);
+    setRepeat(!!m.repeat);
+    document.getElementById("pBox").hidden = true;
+    document.getElementById("pWhen").setAttribute("aria-expanded", "false");
+    document.getElementById("pTapText").textContent = "点这里改时间";
+    open("sheetAdd");
+    PICK.setTs(m.ts);
+    syncHero();
+    syncSave();
+  }
+
+  var input = YL.ChatInput(document.getElementById("composer"), {
+    placeholder: "说一句，我帮您填好",
+    /* 这页的输入框不建「＋」（没有菜单可开；2026-12-12 用户要求）。 */
+    more: false,
+    onSend: function (text) {
+      var p = parseSay(text);
+      STATE.parsed = p;
+      /* 解析出来的事填进标题栏（能直接改）：以前它是一行只读的字，
+         老人说一句「11」，页面就只写着事「11」，没有任何地方能改。 */
+      document.getElementById("pWhat").value = String(p.what || "").slice(0, 16);
+      PICK.setTs(p.when.getTime());
+      syncHero();
+      syncSave();
+    }
+  });
+
+  function openAdd(focusWhat) {
+    resetAdd();
+    open("sheetAdd");
+    setTimeout(function () {
+      try {
+        if (focusWhat) document.getElementById("pWhat").focus();
+        else input.focus();
+      } catch (e) {}
+    }, 120);
+  }
+  document.getElementById("addFab").addEventListener("click", function () { openAdd(true); });
+  document.getElementById("addCancel").addEventListener("click", function () { close("sheetAdd"); resetAdd(); });
+
+  /* 顶上的大时间：点一下展开滚轮（或收回去）。 */
+  document.getElementById("pWhen").addEventListener("click", function () { toggleBox(); });
+
+  document.getElementById("pMode").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button[data-mode]") : null;
+    if (!b) return;
+    setMode(b.getAttribute("data-mode"));
+  });
+  document.getElementById("pVib").addEventListener("click", function () {
+    setVib(this.getAttribute("aria-checked") !== "true");
+  });
+  document.getElementById("pRepeat").addEventListener("click", function () {
+    setRepeat(this.getAttribute("aria-checked") !== "true");
+  });
+  document.getElementById("pWhat").addEventListener("input", syncSave);
+
+  document.getElementById("addSave").addEventListener("click", function () {
+    var what = document.getElementById("pWhat").value.trim();
+    if (!what) {
+      YL.toast(document.querySelector(".phone"), "先写一句要提醒您做什么");
+      try { document.getElementById("pWhat").focus(); } catch (e) {}
+      return;
+    }
+    if (what.length > 16) what = what.slice(0, 16);
+    var ts = PICK.getTs();
+    /* 过去的点不存。存了它也永远不会响 —— 老人会以为「已经提醒过了」。 */
+    if (ts <= Date.now()) {
+      toggleBox(true);
+      YL.toast(document.querySelector(".phone"), "这个点已经过去了，您在上头改一下哪天或钟点", 3200);
+      return;
+    }
+    var mode = curMode();
+    var vib = document.getElementById("pVib").getAttribute("aria-checked") === "true";
+    var rep = document.getElementById("pRepeat").getAttribute("aria-checked") === "true";
+    var isEdit = STATE.editId != null;
+    if (!isEdit) {
+      list.push({ id: Date.now(), ts: ts, what: what, detail: "",
+                  mode: mode, vibrate: vib, repeat: rep, on: true });
+    } else {
+      list.forEach(function (m) {
+        if (m.id === STATE.editId) {
+          /* 改过的已响过的提醒：清掉 fired，让它按新时间重新提醒一次。 */
+          m.ts = ts; m.what = what; m.mode = mode;
+          m.vibrate = vib; m.repeat = rep; m.fired = false;
+        }
+      });
+    }
+    save(list); render(); close("sheetAdd");
+    YL.toast(document.querySelector(".phone"),
+             (isEdit ? "改好了，" : "记下了，") + label(new Date(ts)) + "叫您");
+    STATE.editId = null;
+  });
+
+  /* ── 删除 ─────────────────────────────────────────── */
+  document.getElementById("delCancel").addEventListener("click", function () { close("sheetDel"); });
+  document.getElementById("delOk").addEventListener("click", function () {
+    list = list.filter(function (m) { return m.id !== STATE.delId; });
+    save(list); render(); close("sheetDel");
+    YL.toast(document.querySelector(".phone"), "删了。要是记错了，再说一遍就行");
+  });
+
+  /* ── 到点：按「提醒方式」真做两件不一样的事 ──────────────
+     消息提醒：不响、不震，只在顶上悄悄留一条（两分钟自己收）。
+     闹铃提醒：响铃（Web Audio 两声短音循环）+ 震动，得按「知道了」才停。
+     网页版只有这一页开着的时候才到得了点 —— 这句话写在弹层底下，不瞒着。 */
+  var RING = { ctx: null, timer: null };
+  var alarmVib = true;
+  var msgTimer = null;
+
+  function buzz() {
+    try { if (navigator.vibrate) navigator.vibrate([500, 200, 500]); } catch (e) {}
+  }
+  function beepOnce() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!RING.ctx) RING.ctx = new AC();
+      if (RING.ctx.state === "suspended" && RING.ctx.resume) RING.ctx.resume();
+      var t0 = RING.ctx.currentTime;
+      [0, 0.24].forEach(function (dly) {
+        var o = RING.ctx.createOscillator();
+        var g = RING.ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = 880;
+        g.gain.setValueAtTime(0.0001, t0 + dly);
+        g.gain.exponentialRampToValueAtTime(0.22, t0 + dly + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dly + 0.2);
+        o.connect(g); g.connect(RING.ctx.destination);
+        o.start(t0 + dly); o.stop(t0 + dly + 0.22);
+      });
+    } catch (e) {}
+  }
+  function stopRing() {
+    if (RING.timer) { clearInterval(RING.timer); RING.timer = null; }
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {}
+  }
+  function startRing(vib) {
+    stopRing();
+    alarmVib = vib !== false;
+    var beat = function () { beepOnce(); if (alarmVib) buzz(); };
+    beat();
+    RING.timer = setInterval(beat, 1400);
+  }
+
+  function showMsg(arr) {
+    var box = document.getElementById("msgBar");
+    document.getElementById("msgBarText").textContent =
+      "消息提醒：" + arr.map(function (m) { return m.what || "该办事了"; }).join("；");
+    box.classList.add("on");
+    if (msgTimer) clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () { box.classList.remove("on"); }, 120000);
+  }
+  document.getElementById("msgBarX").addEventListener("click", function () {
+    document.getElementById("msgBar").classList.remove("on");
+  });
+
+  function showAlarm(arr) {
+    var m0 = arr[0];
+    var d = new Date(m0.ts);
+    document.getElementById("alarmTime").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    document.getElementById("alarmTitle").textContent =
+      arr.map(function (m) { return m.what || "该办事了"; }).join("；");
+    document.getElementById("alarmPop").classList.add("on");
+    startRing(arr.some(function (m) { return m.vibrate !== false; }));
+  }
+  document.getElementById("alarmStop").addEventListener("click", function () {
+    document.getElementById("alarmPop").classList.remove("on");
+    stopRing();
+  });
+
+  /* 到点的都拿出来：非重复的标 fired；每天重复的把时间顺到下一个未来。 */
+  function dueNow() {
+    var now = Date.now();
+    var due = [];
+    list.forEach(function (m) {
+      if (m.fired || m.ts > now) return;
+      due.push(m);
+      if (m.repeat) {
+        var n = m.ts;
+        while (n <= now) n += 86400000;
+        m.ts = n;
+        m.fired = false;
+      } else {
+        m.fired = true;
+      }
+    });
+    if (due.length) save(list);
+    return due;
+  }
+  function fire(due) {
+    var alarms = due.filter(function (m) { return m.mode === "alarm"; });
+    var msgs = due.filter(function (m) { return m.mode !== "alarm"; });
+    if (msgs.length) showMsg(msgs);
+    if (alarms.length) showAlarm(alarms);
+    render();
+  }
+  function tick() {
+    var due = dueNow();
+    if (due.length) fire(due);
+  }
+
+  resetAdd();
+  render();
+  tick();
+  setInterval(tick, 15000);
+})();
+</script>
+</body>
+</html>

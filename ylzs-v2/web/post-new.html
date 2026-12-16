@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>写帖子 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* ── 这一页的两态 ───────────────────────────────────────────
+     编辑态和预览态放在同一个文件里，不拆两页。
+     理由是图片：拆页就得把 20 张压缩后的图（几 MB）塞进 sessionStorage，
+     移动端浏览器给的上限只有 5MB，塞不下就静默丢图 —— 老人以为图加上了。
+     同页切换，图一直在内存里，不会掉。 */
+  .phone { display: flex; flex-direction: column; }
+  section.stage { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  section.stage[hidden] { display: none; }
+
+  /* ── 编辑态 ─────────────────────────────────────────────── */
+  .editor { flex: 1 1 auto; display: flex; flex-direction: column; padding: 8px 16px 0; overflow-y: auto; }
+  /* 标题：大号加粗，下面一条横线隔空。占位字用「写个标题吧」——
+     不写「请输入标题」，老人不认「输入」这两个字。 */
+  .ttl {
+    width: 100%; box-sizing: border-box;
+    border: none; background: transparent;
+    padding: 10px 0 12px;
+    font-family: inherit; font-size: var(--fs-lg); font-weight: 800;
+    color: var(--ink); line-height: 1.35;
+  }
+  .ttl::placeholder { color: var(--ink-3); font-weight: 800; }
+  .ttl:focus { outline: none; }
+  .hr { height: 2px; background: var(--line); border-radius: 2px; }
+  .ctt {
+    flex: 1 1 auto; width: 100%; box-sizing: border-box;
+    min-height: 240px; margin-top: 14px;
+    border: none; background: transparent; resize: none;
+    padding: 0 0 12px;
+    font-family: inherit; font-size: var(--fs-base); line-height: 1.8;
+    color: var(--ink);
+  }
+  .ctt::placeholder { color: var(--ink-3); }
+  .ctt:focus { outline: none; }
+  /* 字数提示（2026-12-14）：平时不出现，快到上限才亮一句。
+     一进来就挂着「0/16」，老人会先数格子、不敢写字；
+     真到上限了又没有一句解释，他就以为手机坏了打不进字。 */
+  .cnt {
+    text-align: right;
+    padding: 2px 2px 0;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--ink-3);
+  }
+  .cnt[hidden] { display: none; }
+  .cnt.full { color: var(--danger); }
+  /* 草稿恢复的提示：不说「草稿」，说「给您留着了」 */
+  .drafttip {
+    margin-top: 10px; padding: 10px 12px;
+    border-radius: 12px; background: var(--brand-soft);
+    color: var(--ink); font-size: var(--fs-sm); font-weight: 700;
+  }
+  #voiceBox { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-2); }
+  #voiceBox[hidden] { display: none; }
+
+  /* 这条是「闲话」还是「求助」（2026-12-13）。
+     用户原话：「我们有求助贴，但我们无法发进求助区域中，没有入口，请补上」。
+     为什么做成两颗并排的按钮而不是一个开关：开关上是「求助」两个字，
+     老人得先猜「打开是什么意思、关着是什么意思」；两颗按钮各自写着结果，
+     选中的那颗整块变色 —— 屏幕上此刻是什么状态，不用推理就能看见。
+     也不用「类型」「分类」这种词：他自己不会把「灯泡坏了」叫作「求助类型」。 */
+  .kinds { display: flex; gap: 10px; margin: 4px 0 0; }
+  .kchip {
+    flex: 1 1 0; min-height: var(--tap);
+    border-radius: 14px; border: 2px solid var(--line-2);
+    background: var(--card); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 800;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .kchip.on {
+    background: var(--brand); border-color: var(--brand); color: #fff;
+    box-shadow: 0 2px 0 var(--brand-dk, rgba(120, 70, 30, .55));
+  }
+  .kchip:active { transform: scale(.985); }
+  .khint {
+    position: relative;
+    margin: 10px 0 2px; padding: 10px 48px 10px 12px;
+    border-radius: 12px; background: var(--brand-soft);
+    font-size: var(--fs-sm); line-height: 1.72; color: var(--ink-2);
+  }
+  .khint[hidden] { display: none; }
+  /* 关掉这条提示（2026-12-13）。用户原话：「需要有个叉叉，可以让用户手动叉掉，
+     不然每次都有这个，看着累赘了」。
+     叉可见 36px、命中 44px（::before 外扩 4px 补），老人半个指头按下去也算中。
+     叉了当天不再出现，第二天进这页还会提示一次 —— 是「别每次都蹦」，
+     不是永久关掉：过两天他忘了怎么标解决，这句话还能再看一眼。 */
+  .khx {
+    position: absolute; top: 6px; right: 6px;
+    width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px;
+    background: transparent; color: var(--ink-3);
+    font-family: inherit; font-size: 22px; line-height: 34px; text-align: center;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .khx::before { content: ""; position: absolute; inset: -4px; border-radius: 999px; }
+  .khx:active { background: rgba(120, 70, 30, .14); color: var(--ink); }
+
+  /* ── 预览态 ─────────────────────────────────────────────── */
+  .preview { flex: 1 1 auto; overflow-y: auto; padding: 0 0 12px; }
+  /* 预览卡照抄社区列表的卡片语汇：方形头像、纸底、底部一道厚分隔 */
+  .pvcard { padding: 18px 16px 20px; background: var(--card); border-bottom: 5px solid var(--bg-2); }
+  .pwho { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--ink-3); }
+  .pwho .pava {
+    width: 46px; height: 46px; border-radius: 8px;
+    border: 1.5px solid var(--line); background: var(--bg-2);
+    display: grid; place-items: center;
+    font-size: 21px; font-weight: 800; color: var(--ink);
+  }
+  .ptitle {
+    margin: 14px 0 0; font-size: var(--fs-lg); font-weight: 900;
+    line-height: 1.36; color: var(--ink);
+  }
+  .ptitle:empty { display: none; }
+  /* 预览里先把「求助」标亮出来（2026-12-13）：发出去之前就得知道
+     这一条会被归到哪一段，不能等发完回社区才发现「怎么挂着求助」。
+     样式照社区卡片的徽标：一道实线 + 主色，不填底，不抢标题。 */
+  .pvbadge {
+    font-style: normal; font-size: var(--fs-sm); font-weight: 900;
+    color: var(--brand);
+    border-bottom: 2px solid var(--brand);
+    padding-bottom: 1px;
+  }
+  .pvbadge[hidden] { display: none; }
+  /* 预览要和发出去的卡片长得一样（2026-12-14）：社区卡片里正文是
+     --fs-base 减 2px、行高 1.65，这里就照抄 —— 预览里看着挺小、
+     发出去变大一圈，老人会以为发错了。标题那边同理（fs-lg / 900）。 */
+  .ptext {
+    margin-top: 8px; font-size: calc(var(--fs-base) - 2px); line-height: 1.65;
+    color: var(--ink); white-space: pre-wrap; word-break: break-word;
+  }
+  .ptext:empty { display: none; }
+  /* 图统一列在文尾，横滑。竖着排会把预览撑成三四屏，
+     老人以为自己写了很长，其实是图占的。 */
+  .pimgs { display: flex; gap: 10px; overflow-x: auto; margin-top: 14px; padding-bottom: 4px; }
+  .pimgs:empty { display: none; }
+  .pimgs img {
+    flex: 0 0 auto; width: 150px; height: 150px; object-fit: cover;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2);
+  }
+  /* 「下滑浏览后续内容」：预览区没有真实的续页，这句话是告诉老人
+     下面还有能改的东西，不是内容被截断了。 */
+  .swipe {
+    padding: 12px 16px; text-align: center;
+    font-size: var(--fs-sm); color: var(--ink-3); font-weight: 700;
+    letter-spacing: .08em;
+  }
+  .addmore { padding: 4px 16px 8px; }
+  .sec {
+    margin: 18px 0 10px; font-size: var(--fs-base); font-weight: 800; color: var(--ink);
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  .sec .cnt, .sec .hint { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-3); }
+  .imgrow { display: flex; flex-wrap: wrap; gap: 10px; }
+  .thumb { position: relative; width: 92px; height: 92px; }
+  .thumb img {
+    width: 100%; height: 100%; object-fit: cover;
+    border-radius: 12px; border: 1px solid var(--line);
+  }
+  /* 红叉：压在右上角，44×44 的可点区，不是 16px 的小叉 */
+  .thumb .x {
+    position: absolute; top: -10px; right: -10px;
+    width: 44px; height: 44px; border-radius: 22px;
+    border: 2px solid #fff; background: #b23a2a; color: #fff;
+    font-size: 24px; font-weight: 800; line-height: 1;
+    display: grid; place-items: center; padding: 0;
+    font-family: inherit;
+  }
+  .addbtn {
+    margin-top: 10px; width: 100%; min-height: calc(var(--tap) + 8px);
+    border: 2px dashed var(--line-2); border-radius: 16px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 800;
+  }
+  .addbtn:disabled { color: var(--ink-3); border-color: var(--line); }
+
+  /* ── 底部一条 ──────────────────────────────────────────── */
+  .footbar {
+    flex: 0 0 auto; padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg); border-top: 1px solid var(--line);
+  }
+  .footbar .btn { width: 100%; }
+
+  /* ── 看大图 ────────────────────────────────────────────── */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 60;
+    display: none; flex-direction: column;
+    background: rgba(12, 10, 8, .94);
+  }
+  .lightbox.on { display: flex; }
+  .lightbox img { margin: auto; max-width: 94%; max-height: 72%; border-radius: 8px; }
+  .lbbar {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); gap: 12px;
+  }
+  .lbbar button {
+    min-height: var(--tap); min-width: 96px; padding: 0 18px;
+    border-radius: 16px; border: 2px solid rgba(255,255,255,.5);
+    background: transparent; color: #fff;
+    font-family: inherit; font-size: var(--fs-base); font-weight: 800;
+  }
+  .lbbar .ln { color: rgba(255,255,255,.85); font-size: var(--fs-sm); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- ══════════ ① 编辑 ══════════ -->
+  <section class="stage" id="ed">
+    <header class="topbar">
+      <button class="iconbtn" id="edBack" type="button" aria-label="返回">返回</button>
+      <h1>写帖子</h1>
+      <button class="iconbtn" id="edVoice" type="button" aria-pressed="false" aria-label="用嘴说，不用打字">语音</button>
+    </header>
+
+    <main class="page editor">
+      <div class="drafttip" id="drafttip" hidden>上次没写完的，给您留着了。不想留就再写新的。</div>
+
+      <!-- 发到哪（2026-12-13）：社区原来有「求助」那一段，却没有任何入口
+           能把帖子发进去 —— 这一段等于白设。 -->
+      <div class="kinds" role="group" aria-label="这条发到哪儿">
+        <button type="button" class="kchip on" id="kChat" data-kind="chat" aria-pressed="true">说说闲话</button>
+        <button type="button" class="kchip" id="kHelp" data-kind="help" aria-pressed="false">请人帮个忙</button>
+      </div>
+      <div class="khint" id="kHint" hidden>
+        <button class="khx" id="kHintX" type="button" aria-label="这条提示不用看了">&times;</button>
+        发出去会挂在「求助」那一段，邻居一进社区就看得见。
+        事办完了，您在那条底下点一下「这件事解决了」，它就下来了。
+      </div>
+
+      <input class="ttl" id="ttl" type="text" maxlength="16" placeholder="写个标题吧" aria-label="帖子标题，最多 16 个字" autocomplete="off">
+      <div class="cnt" id="ttlCnt" hidden></div>
+      <div class="hr"></div>
+      <textarea class="ctt" id="ctt" maxlength="1000" placeholder="于此输入帖子内容" aria-label="帖子内容，最多 1000 个字"></textarea>
+      <div class="cnt" id="cttCnt" hidden></div>
+      <!-- 语音输入：点顶栏「语音」才出来。用的是全产品同一个输入组件，
+           说完先变文字让他看一眼，不直接把语音转的字发出去。 -->
+      <div id="voiceBox" hidden>
+        <div id="voiceHost"></div>
+      </div>
+    </main>
+
+    <div class="footbar">
+      <button class="btn primary" id="toPrev" type="button">预览发布</button>
+    </div>
+  </section>
+
+  <!-- ══════════ ② 预览 ══════════ -->
+  <section class="stage" id="pv" hidden>
+    <header class="topbar">
+      <button class="iconbtn" id="pvBack" type="button" aria-label="返回编辑">返回</button>
+      <h1>预览帖子</h1>
+      <button class="iconbtn ghost" type="button" tabindex="-1" aria-hidden="true">…</button>
+    </header>
+
+    <main class="page preview">
+      <div class="pvcard">
+        <div class="pwho"><span class="pava">我</span><span>我 · 刚发出去</span><i class="pvbadge" id="pvBadge" hidden>求助</i></div>
+        <h2 class="ptitle" id="pvTitle"></h2>
+        <div class="ptext" id="pvText"></div>
+        <div class="pimgs" id="pvImgs"></div>
+      </div>
+      <div class="swipe">下滑浏览后续内容</div>
+
+      <section class="addmore">
+        <h3 class="sec">加图片 <span class="cnt" id="imgCnt">0/20</span></h3>
+        <div class="imgrow" id="imgRow"></div>
+        <button class="addbtn" id="addImg" type="button">加一张图片</button>
+      </section>
+    </main>
+
+    <div class="footbar">
+      <button class="btn primary" id="publish" type="button">发出帖子</button>
+    </div>
+  </section>
+
+  <!-- ══════════ 弹层 ══════════ -->
+
+  <!-- 返回：这篇还没发，要存着吗？ -->
+  <div class="sheet" id="sheetExit">
+    <div class="box">
+      <h3>这篇还没发，要存着吗？</h3>
+      <p>存着的话，下次点「＋」就还在。不存就没了。</p>
+      <p id="exitPic" hidden>图不给您留着 —— 太大，手机存不下，下次得重新挑一遍。</p>
+      <div class="stackbox">
+        <button class="btn primary" id="exKeep" type="button">存着</button>
+        <button class="btn" id="exDrop" type="button">不存了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 删图确认：手一抖点掉一张，得能反悔 -->
+  <div class="sheet" id="sheetDel">
+    <div class="box">
+      <h3 id="delAsk">这张图删掉？</h3>
+      <p>删了就得重新加。</p>
+      <div class="stackbox">
+        <button class="btn" id="delNo" type="button">留着</button>
+        <button class="btn danger" id="delYes" type="button">删掉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发出去前的确认 -->
+  <div class="sheet" id="sheetSend">
+    <div class="box">
+      <h3>这就发出去？</h3>
+      <p>发出去，社区里的邻居都能看见。</p>
+      <div class="stackbox">
+        <button class="btn primary" id="sendYes" type="button">发出去</button>
+        <button class="btn" id="sendNo" type="button">再改改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隐私提醒：查出来就拦一次，不拦第二次（他说要发，就是他的事） -->
+  <div class="sheet" id="sheetPrivacy">
+    <div class="box">
+      <h3>请保护好个人隐私，避免诈骗骚扰</h3>
+      <p id="pvWhat">这条里有像手机号的东西。发出去，全社区都看得见。</p>
+      <div class="stackbox">
+        <button class="btn primary" id="prvEdit" type="button">我改改</button>
+        <button class="btn" id="prvGo" type="button">就这样发</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 大图 -->
+  <div class="lightbox" id="lightbox">
+    <img id="lbImg" alt="放大的图片">
+    <div class="lbbar">
+      <button type="button" id="lbPrev">上一张</button>
+      <span class="ln" id="lbNum">1 / 1</span>
+      <button type="button" id="lbNext">下一张</button>
+    </div>
+    <div class="lbbar" style="justify-content:center">
+      <button type="button" id="lbClose">看完了</button>
+    </div>
+  </div>
+
+  <input type="file" id="pickImgs" accept="image/*" multiple hidden>
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var MAX_IMG = 20;
+  var DRAFT_KEY = "ylzs_post_draft";
+  /* 字数上限（2026-12-14 用户要求：标题 16 字、单篇 1000 字，防恶意刷屏）。
+     三层同数才叫拦得住：HTML 的 maxlength 挡键盘，这里挡粘贴/输入法/
+     恢复的旧草稿，后端 check_publish 挡绕过页面直接发请求的。 */
+  var TTL_MAX = 16;
+  var CTT_MAX = 1000;
+
+  var imgs = [];        // [{ src: dataURL, thumb: 小图 }]
+  var delIdx = -1;      // 待确认删除的第几张
+  var KIND = "chat";    // "chat" 说说闲话 / "help" 请人帮个忙（2026-12-13）
+
+  function lsGet(k, d) {
+    try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; }
+  }
+  function lsSet(k, v) {
+    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+  }
+  function lsJson(k, d) {
+    try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; }
+  }
+
+  function openSheet(id) { $(id).classList.add("on"); }
+  function closeSheet(id) { $(id).classList.remove("on"); }
+  function toast(t) { YL.toast(document.querySelector(".phone"), t); }
+
+  /* ── 字数 ────────────────────────────────────────────────
+     数字只在「还剩一点」的时候露头：标题剩 4 个字、正文剩 100 个字。
+     到顶了那一行变红，配一句说明 —— 光拦着不说，老人只会以为打不上字。 */
+  function paintCount() {
+    var t = $("ttl").value || "";
+    var c = $("ctt").value || "";
+    var tc = $("ttlCnt");
+    var cc = $("cttCnt");
+    tc.hidden = t.length < TTL_MAX - 4;
+    tc.textContent = t.length + "/" + TTL_MAX;
+    tc.classList.toggle("full", t.length >= TTL_MAX);
+    cc.hidden = c.length < CTT_MAX - 100;
+    cc.textContent = c.length + "/" + CTT_MAX;
+    cc.classList.toggle("full", c.length >= CTT_MAX);
+  }
+
+  /* 发之前再量一次：maxlength 对输入法组合、旧草稿回填都不算硬闸。 */
+  function overLimit() {
+    var t = ($("ttl").value || "").trim();
+    var c = ($("ctt").value || "").trim();
+    if (t.length > TTL_MAX) {
+      toast("标题最多 " + TTL_MAX + " 个字，现在 " + t.length + " 个，短一点再发");
+      return true;
+    }
+    if (c.length > CTT_MAX) {
+      toast("一条最多 " + CTT_MAX + " 个字，现在 " + c.length + " 个，分两次发也行");
+      return true;
+    }
+    return false;
+  }
+
+  /* ── 一、草稿 ─────────────────────────────────────────────
+     用户要求：返回时要问「这篇还没发，要存着吗？」，存了下次点「＋」能恢复。
+     存的只是标题和正文，不存图片 —— 图片是 dataURL，几 MB 塞进
+     localStorage 会直接抛 QuotaExceededError，而且抛了不报错，
+     老人会以为「存上了」，下次进来只剩一张白纸。
+
+     2026-12-12 删掉「选标签」和「放进圈子」两栏（用户原话：累赘、标签太少）。
+     存草稿时也就不再有 tags / circles 两个键；旧草稿里多出来的键读进来直接忽略。 */
+  function readDraft() { return lsJson(DRAFT_KEY, null); }
+
+  function saveDraft() {
+    var d = {
+      title: $("ttl").value,
+      text: $("ctt").value,
+      kind: KIND,
+      at: Date.now()
+    };
+    if (!d.title.trim() && !d.text.trim()) {
+      lsSet(DRAFT_KEY, null);
+      return false;
+    }
+    lsSet(DRAFT_KEY, JSON.stringify(d));
+    return true;
+  }
+
+  function fillDraft(d) {
+    if (!d) return false;
+    /* 旧草稿是上限之前写的，可能比 16/1000 长 —— maxlength 管不到
+       JS 直接赋的 value，不在这里截掉，他会看着一屏旧字、按预览却被拦。 */
+    $("ttl").value = String(d.title || "").slice(0, TTL_MAX);
+    $("ctt").value = String(d.text || "").slice(0, CTT_MAX);
+    /* 草稿里记着「这条是求助」，恢复时也得跟着回来 ——
+       不恢复的话，他上次写的是求助，回来变成闲话，发出去就掉不进求助区，
+       而且页面上一个错都不报。 */
+    setKind(d.kind === "help" ? "help" : "chat");
+    $("drafttip").hidden = false;
+    return true;
+  }
+
+  /* ── 这条发到哪：闲话 / 求助 ───────────────────────────── */
+  /* 提示条上的叉（2026-12-13）。叉过记「今天」，第二天进这页还会提示一次：
+     用户嫌「每次都有这个」，但彻底关掉又会让新来的看不到怎么标解决。
+     按天记是折中 —— 一天最多出现一次，不会每开一次就蹦一遍。 */
+  function hintDay() {
+    var d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  }
+  function hintOff() { return lsGet("ylzs_help_tip", "") === hintDay(); }
+  function syncHint() {
+    $("kHint").hidden = (KIND !== "help") || hintOff();
+  }
+  $("kHintX").addEventListener("click", function () {
+    lsSet("ylzs_help_tip", hintDay());
+    $("kHint").hidden = true;
+  });
+
+  function setKind(k) {
+    KIND = (k === "help") ? "help" : "chat";
+    $("kChat").className = "kchip" + (KIND === "chat" ? " on" : "");
+    $("kHelp").className = "kchip" + (KIND === "help" ? " on" : "");
+    $("kChat").setAttribute("aria-pressed", String(KIND === "chat"));
+    $("kHelp").setAttribute("aria-pressed", String(KIND === "help"));
+    syncHint();
+  }
+  $("kChat").addEventListener("click", function () { setKind("chat"); });
+  $("kHelp").addEventListener("click", function () { setKind("help"); });
+
+  /* ── 二、两态切换 ───────────────────────────────────────── */
+  function toPreview() {
+    if (overLimit()) return;
+    var t = $("ttl").value.trim();
+    var c = $("ctt").value.trim();
+    if (!t && !c) {
+      toast("写两句再预览吧，标题或者正文都行");
+      $("ttl").focus();
+      return;
+    }
+    $("ed").hidden = true;
+    $("pv").hidden = false;
+    /* scrollIntoView 在部分老浏览器和校验环境里没有 —— 有才调，别让它把切换打断 */
+    if ($("pv").scrollIntoView) $("pv").scrollIntoView({ block: "start" });
+    paintPreview();
+  }
+
+  function toEdit() {
+    $("pv").hidden = true;
+    $("ed").hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  function paintPreview() {
+    var t = $("ttl").value.trim();
+    var c = $("ctt").value.trim();
+    $("pvTitle").textContent = t;
+    $("pvText").textContent = c;
+    $("pvBadge").hidden = KIND !== "help";
+
+    var box = $("pvImgs");
+    box.innerHTML = "";
+    imgs.forEach(function (o, i) {
+      var im = document.createElement("img");
+      im.src = o.src;
+      im.alt = "第 " + (i + 1) + " 张图";
+      im.addEventListener("click", function () { openLB(i); });
+      box.appendChild(im);
+    });
+
+    var row = $("imgRow");
+    row.innerHTML = "";
+    imgs.forEach(function (o, i) {
+      var w = document.createElement("div");
+      w.className = "thumb";
+      var im = document.createElement("img");
+      im.src = o.src;
+      im.alt = "第 " + (i + 1) + " 张";
+      var x = document.createElement("button");
+      x.type = "button";
+      x.className = "x";
+      x.textContent = "×";
+      x.setAttribute("aria-label", "删掉第 " + (i + 1) + " 张图");
+      x.addEventListener("click", function () {
+        delIdx = i;
+        $("delAsk").textContent = "第 " + (i + 1) + " 张图删掉？";
+        openSheet("sheetDel");
+      });
+      w.appendChild(im);
+      w.appendChild(x);
+      row.appendChild(w);
+    });
+
+    $("imgCnt").textContent = imgs.length + "/" + MAX_IMG;
+    var add = $("addImg");
+    add.disabled = imgs.length >= MAX_IMG;
+    add.textContent = imgs.length >= MAX_IMG ? "到 20 张了，先发这一批" : "加一张图片";
+  }
+
+  /* ── 三、图片 ─────────────────────────────────────────────
+     压到宽 ≤1200、jpeg 0.72、总像素封顶 —— 和主对话那边同一套参数。
+     不压的话一张手机原图 3–5MB，20 张就是 80MB，
+     后端的 8MB 上限会直接把他挡回来，而他不知道自己错在哪。
+
+     2026-12-12：同一张画布顺手多出一张 240px 的小图（约 8KB），
+     只给社区列表用。社区列表不能带原图（一屏十条几十 MB），
+     可不带就等于「发完回社区看不见图」，用户真机就是这么撞上的。 */
+  function shrink(file, cb) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    var done = false;
+    function fin(v) {
+      if (done) return;
+      done = true;
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      cb(v);
+    }
+    img.onload = function () {
+      var w0 = img.naturalWidth || 0, h0 = img.naturalHeight || 0;
+      if (!w0 || !h0) { fin(null); return; }
+      var MAXW = 1200, MAXPX = 4200000;
+      var s = Math.min(1, MAXW / w0, Math.sqrt(MAXPX / (w0 * h0)));
+      var w = Math.max(1, Math.round(w0 * s)), h = Math.max(1, Math.round(h0 * s));
+      var cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      var data = "", small = "";
+      try {
+        var ctx = cv.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        data = cv.toDataURL("image/jpeg", 0.72);
+        var sw = Math.min(240, w), sh = Math.max(1, Math.round(h * sw / w));
+        var c2 = document.createElement("canvas");
+        c2.width = sw; c2.height = sh;
+        c2.getContext("2d").drawImage(cv, 0, 0, sw, sh);
+        small = c2.toDataURL("image/jpeg", 0.6);
+      } catch (e) { data = ""; }
+      if (!data || data === "data:," || data.length < 200) { fin(null); return; }
+      /* 缩不出来就退回原图当缩略图：列表大一点，总好过看不见 */
+      if (!small || small === "data:,") small = data;
+      fin({ src: data, thumb: small });
+    };
+    img.onerror = function () { fin(null); };
+    img.src = url;
+  }
+
+  $("addImg").addEventListener("click", function () { $("pickImgs").click(); });
+
+  $("pickImgs").addEventListener("change", function () {
+    var fs = [].slice.call(this.files || []);
+    this.value = "";
+    if (!fs.length) return;
+    var room = MAX_IMG - imgs.length;
+    if (room <= 0) { toast("已经 20 张了"); return; }
+    var take = fs.slice(0, room);
+    if (fs.length > room) toast("只能再加 " + room + " 张，多的先挑掉了");
+    var bad = 0, left = take.length;
+    take.forEach(function (f) {
+      shrink(f, function (o) {
+        if (o && o.src) imgs.push(o); else bad += 1;
+        left -= 1;
+        if (left === 0) {
+          if (bad) toast(bad + " 张没读出来（有的相册格式浏览器认不了）");
+          paintPreview();
+        }
+      });
+    });
+  });
+
+  $("delNo").addEventListener("click", function () { closeSheet("sheetDel"); delIdx = -1; });
+  $("delYes").addEventListener("click", function () {
+    if (delIdx >= 0) imgs.splice(delIdx, 1);
+    delIdx = -1;
+    closeSheet("sheetDel");
+    paintPreview();
+  });
+
+  /* ── 四、看大图 ───────────────────────────────────────────── */
+  var lbAt = 0;
+  function openLB(i) {
+    if (!imgs.length) return;
+    lbAt = i;
+    paintLB();
+    $("lightbox").classList.add("on");
+  }
+  function paintLB() {
+    $("lbImg").src = imgs[lbAt].src;
+    $("lbNum").textContent = (lbAt + 1) + " / " + imgs.length;
+    $("lbPrev").disabled = lbAt <= 0;
+    $("lbNext").disabled = lbAt >= imgs.length - 1;
+  }
+  $("lbPrev").addEventListener("click", function () { if (lbAt > 0) { lbAt -= 1; paintLB(); } });
+  $("lbNext").addEventListener("click", function () { if (lbAt < imgs.length - 1) { lbAt += 1; paintLB(); } });
+  $("lbClose").addEventListener("click", function () { $("lightbox").classList.remove("on"); });
+
+  /* ── 五、语音输入 ────────────────────────────────────────
+     用全产品同一个输入组件：按住话筒说，松手变文字填进框里，
+     老人看一眼，按「发送」才进正文。
+     不直接发：识别错一个字，一条会传遍整个社区。 */
+  var voiceInput = null;
+  $("edVoice").addEventListener("click", function () {
+    var on = $("voiceBox").hidden;
+    $("voiceBox").hidden = !on;
+    this.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) {
+      if (!voiceInput) {
+        voiceInput = YL.ChatInput($("voiceHost"), {
+          placeholder: "说完了，字会填在这儿",
+          onSend: function (t) {
+            var c = $("ctt");
+            c.value = (c.value ? c.value.replace(/\s*$/, "") + "\n" : "") + t;
+            c.focus();
+            toast("添到正文最后了，看看对不对");
+          }
+        });
+      }
+      setTimeout(function () { try { voiceInput.focus(); } catch (e) {} }, 120);
+    }
+  });
+
+  /* ── 六、返回要问存不存 ───────────────────────────────────
+     2026-12-12 改。原来这里是「先写进 localStorage，再弹窗问」——
+     等于问了个假的：点「存着」只是关掉弹窗（上面早就存了），
+     点「不存了」才是真删。用户真机点空了（没点上按钮），
+     回来也说不清到底存没存。现在改成**先问后存**：他那一下点，才是真动作。
+
+     另一件同时修：手机底下的系统返回键原来根本不拦，
+     所以「第一次弹、第二次开始不弹」—— 页面里的「返回」按钮会问，
+     系统返回键直接把页面丢掉。这里补一道 popstate 守卫。 */
+  function hasContent() {
+    return !!($("ttl").value.trim() || $("ctt").value.trim());
+  }
+
+  var leaving = false;      // 已经决定走了（发出去 / 选完存或不存），不再拦
+
+  function leaveTo(url) {
+    leaving = true;
+    location.href = url;
+  }
+
+  function tryExit() {
+    if (!hasContent()) { leaveTo("community.html"); return; }
+    /* 有图才提「图不给您留」这句 —— 没图还提一嘴，等于平地添一件心事 */
+    $("exitPic").hidden = imgs.length === 0;
+    openSheet("sheetExit");
+  }
+
+  $("edBack").addEventListener("click", tryExit);
+  $("pvBack").addEventListener("click", toEdit);
+
+  /* 系统返回键 / 浏览器返回键：进来先压一条守卫，按一次返回只弹窗、不丢页面。
+     顺序很重要 —— 先 pushState 再等 popstate，否则第一次返回就已经离开了。 */
+  try { history.pushState({ ylzsGuard: 1 }, ""); } catch (e) {}
+  window.addEventListener("popstate", function () {
+    if (leaving) return;
+    try { history.pushState({ ylzsGuard: 1 }, ""); } catch (e) {}
+    if (!hasContent()) { leaveTo("community.html"); return; }
+    $("exitPic").hidden = imgs.length === 0;
+    openSheet("sheetExit");
+  });
+  /* 底部「预览发布」—— 2026-12-10 自检抓出来的：这个键原来只有函数、没绑监听，
+     点下去一动不动。断言写成「有内容点预览要切到预览态」，正好把它钉住。 */
+  $("toPrev").addEventListener("click", toPreview);
+
+  $("exKeep").addEventListener("click", function () {
+    /* 存，就在这一下里发生。
+       存不进去（localStorage 满了或者被浏览器禁了）也要说话 ——
+       不报就成了一张假回执，他下次进来看到空白，只会以为我们弄丢了。 */
+    var ok = saveDraft();
+    closeSheet("sheetExit");
+    leaveTo("community.html?" + (ok ? "saved=1" : "savefail=1"));
+  });
+  $("exDrop").addEventListener("click", function () {
+    lsSet(DRAFT_KEY, null);
+    closeSheet("sheetExit");
+    leaveTo("community.html");
+  });
+
+  /* ── 七、发出帖子 ────────────────────────────────────────
+     三道：确认 → 查隐私 → 真发。
+     隐私这一道只提醒、不替老人删：他要发就让他发（决定权在他）。
+     后端另有一道硬拦截（电话号/门牌/骂人词），那是发不出去的。 */
+  var PRIVACY = [
+    { re: /1[3-9]\d{9}/, what: "手机号" },
+    { re: /\d{17}[\dXx]/, what: "身份证号" },
+    { re: /(微信号|wxid_|weixin\s*:)/i, what: "微信号" }
+  ];
+
+  function privacyHit() {
+    var s = $("ttl").value + " " + $("ctt").value;
+    for (var i = 0; i < PRIVACY.length; i++) {
+      if (PRIVACY[i].re.test(s)) return PRIVACY[i].what;
+    }
+    return "";
+  }
+
+  $("publish").addEventListener("click", function () {
+    openSheet("sheetSend");
+  });
+
+  $("sendNo").addEventListener("click", function () {
+    closeSheet("sheetSend");
+    toEdit();
+  });
+
+  $("sendYes").addEventListener("click", function () {
+    closeSheet("sheetSend");
+    var hit = privacyHit();
+    if (hit) {
+      $("pvWhat").textContent = "这条里有" + hit + "。发出去，社区里的人都看得见，容易招骗子的电话。";
+      openSheet("sheetPrivacy");
+      return;
+    }
+    doSend();
+  });
+
+  $("prvEdit").addEventListener("click", function () {
+    closeSheet("sheetPrivacy");
+    toEdit();
+    $("ctt").focus();
+  });
+
+  $("prvGo").addEventListener("click", function () {
+    closeSheet("sheetPrivacy");
+    doSend();
+  });
+
+  /* 发帖署名：用欢迎页问来的称呼。没设过就用「邻居」——
+     和后端 to_card 里那句兜底同一个词，别让同一个人在两处叫两个名字。 */
+  function whoami() {
+    var nm = "";
+    try { nm = String(localStorage.getItem("ylzs_callme") || "").trim(); } catch (e) {}
+    return nm || "邻居";
+  }
+
+  async function doSend() {
+    if (overLimit()) return;
+    var btn = $("publish");
+    btn.disabled = true;
+    btn.textContent = "正在发…";
+    /* 帖子只有一段正文，标题要并进去 —— 后端存的是一个 text 字段。
+       不加标题就发，列表里就只剩正文，老人写了标题会觉得白写了。 */
+    var t = $("ttl").value.trim();
+    var c = $("ctt").value.trim();
+    var full = t && c ? t + "\n" + c : (t || c);
+
+    var r = await YL.req("/api/v2/posts", {
+      method: "POST",
+      body: {
+        text: full,
+        /* 2026-12-13：写的是 kind: KIND，不再是写死的 "chat" ---------
+           社区有「求助」那一段，后端也一直认 kind="help"，但发帖页
+           把类型钉死成 chat —— 于是谁都发不进求助区，那一段永远是别人
+           的帖子。用户原话：「我们有求助贴，但我们无法发进求助区域中，
+           没有入口」。写死的那一行就是「没有入口」的真正原因。 */
+        kind: KIND,
+        region: "community",
+        /* 署名用他在欢迎页设的称呼（2026-12-10）。
+           不传的话后端默认「我」—— 邻居打开社区，看见作者叫「我」，一眼假。 */
+        nickname: whoami(),
+        images: imgs.map(function (o) { return o.src; }),
+        /* 列表用的小图：只带第一张。社区列表拿它当预览，
+           不带的话老人发完回社区，看见的还是纯文字卡，会以为图没发上去。 */
+        thumb: (imgs[0] && imgs[0].thumb) || ""
+      }
+    });
+
+    if (!r || r.__err || r.detail) {
+      btn.disabled = false;
+      btn.textContent = "发出帖子";
+      toast((r && (r.__err || r.detail)) || "这会儿没连上，过一会儿再发");
+      return;
+    }
+
+    lsSet(DRAFT_KEY, null);
+    /* 把这条的 id 和凭据记在本机（2026-12-10 记 id，2026-12-13 加凭据）。
+       「我的」页没有登录可依，只能拿这串 id 去后端反查自己帖子的审核状态；
+       漏了这一步，老人回头在「我的」里永远找不到刚发的这条，
+       而且界面上不会报任何错 —— 静默失效。
+       凭据（r.owner）漏了更糟：这条帖子从此删不掉、也标不了「解决了」，
+       而页面上只会显示成「不是您发的」。 */
+    if (r && r.id) YL.myPostAdd(r.id, r.owner);
+    btn.textContent = "发出去了";
+    /* 2026-12-10 起审核当场做：脏话会被后端当场拒（走上面那条 400 分支），
+       过得了这一关就是真上社区了，所以这里能直接说「发出去」。
+       2026-12-13：求助帖带 ?posted=help 回去 —— 社区那边会切到「求助」那一段，
+       让他一眼看见自己刚挂上去的那条。 */
+    leaveTo("community.html?posted=" + (KIND === "help" ? "help" : "1"));
+  }
+
+  /* ── 八、进来先看有没有草稿 ─────────────────────────────── */
+  var d = readDraft();
+  if (d) fillDraft(d);
+  $("ttl").addEventListener("input", function () {
+    $("drafttip").hidden = true;
+    paintCount();
+  });
+  $("ctt").addEventListener("input", paintCount);
+  paintCount();     // 恢复草稿之后先把数字摆对，别等下一次敲键才更新
+})();
+</script>
+</body>
+</html>

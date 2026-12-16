@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小精灵设置 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  /* 小精灵设置（2026-11-22 新建）
+     和小智设置刻意长得一样（同一套 .blk / .seg / .bgs），
+     因为「设置」这件事在老人心里只有一种样子：一块一块，改完就生效。
+     不在这里做新控件，学一套新控件要花掉他一次耐心。
+
+     五个块对应产品要求里的五条，顺序也照那个顺序：
+       ① 声音（音色 + 方言）  ② 怎么叫它 / 它怎么叫您
+       ③ 它的样子（头像 + 房间）④ 在不在一起说话  ⑤ 它什么时候开口 */
+  .page { padding: 14px 14px 30px; display: flex; flex-direction: column; gap: 14px; }
+  .blk { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 16px 14px; }
+  .blk > h2 { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: 800; }
+  .blk > p.tip { margin: 0 0 14px; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.55; }
+  .rowset { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .rowset .lb { flex: 0 0 76px; font-weight: 700; }
+  .seg { display: flex; gap: 8px; flex: 1 1 auto; flex-wrap: wrap; }
+  .seg button {
+    flex: 1 1 calc(50% - 4px); min-width: 0;
+    min-height: var(--tap);
+    border-radius: 12px; border: 2px solid var(--line-2);
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--bg-2); border-color: var(--line); color: var(--ink); font-weight: 900;
+    box-shadow: inset 5px 0 0 var(--brand), inset 0 3px 0 rgba(41,34,24,.10);
+  }
+  .seg button:active { background: var(--brand-soft); }
+
+  .fld { margin-top: 14px; }
+  .fld > span { display: block; font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2); margin-bottom: 6px; }
+  .fld input[type="text"] {
+    width: 100%; min-height: var(--tap); padding: 0 14px;
+    border: 2px solid var(--line-2); border-radius: 12px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base);
+  }
+  .fld input:focus { outline: 3px solid var(--brand); outline-offset: 1px; }
+
+  /* 头像预览 + 房间预览 */
+  .avat { display: flex; align-items: center; gap: 14px; }
+  .avat .pic {
+    flex: 0 0 auto; width: 88px; height: 88px; border-radius: 20px;
+    border: 2px solid var(--line); background: #fcf1d8;
+    display: grid; place-items: center; overflow: hidden;
+  }
+  .avat .pic svg { width: 76px; height: 76px; display: block; }
+  .avat .pic img { width: 100%; height: 100%; object-fit: cover; }
+  .avat .txt { flex: 1 1 auto; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+
+  .roomprev {
+    margin: 0 0 12px; height: 120px; border-radius: 14px;
+    border: 2px solid var(--line-2); background-color: var(--bg);
+    background-size: cover; background-position: center;
+    display: flex; align-items: flex-end; padding: 10px; overflow: hidden;
+  }
+  .roomprev .who { display: flex; align-items: center; gap: 8px; }
+  .roomprev .who .mini {
+    width: 40px; height: 40px; border-radius: 10px; border: 2px solid var(--line);
+    background: #fdf3dc; display: grid; place-items: center; overflow: hidden;
+  }
+  .roomprev .who .mini svg { width: 34px; height: 34px; display: block; }
+  .roomprev .who .mini img { width: 100%; height: 100%; object-fit: cover; }
+  .roomprev .bub {
+    padding: 6px 10px; border-radius: 12px 12px 12px 4px;
+    background: var(--card); border: 1px solid var(--line); font-size: var(--fs-sm);
+  }
+  .bgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .bgs button {
+    position: relative; height: 78px;
+    border: 3px solid var(--line-2); border-radius: 14px;
+    cursor: pointer; background-size: cover; background-position: center;
+  }
+  .bgs button[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  .bgs button[aria-pressed="true"]::after {
+    content: "✓"; position: absolute; right: 4px; bottom: 2px;
+    color: #fff; font-size: 18px; font-weight: 900; text-shadow: 0 1px 4px rgba(0,0,0,.55);
+  }
+  .bgs .b1 { background: #f4f1ea; }
+  .bgs .b2 { background: linear-gradient(160deg, #eef3e8, #dbe7d4); }
+  .bgs .b3 { background: linear-gradient(160deg, #fdf0e3, #f4dcc4); }
+  .bgs .b4 { background: linear-gradient(160deg, #eef2f8, #dae3f1); }
+  .bgs .b5 { background: linear-gradient(160deg, #f8f1e6, #e8dbc4); }
+  .bgs .b6 { background: linear-gradient(160deg, #f6f1f7, #e3d8e7); }
+  .filerow { display: flex; gap: 10px; margin-top: 12px; }
+  .filerow .btn { flex: 1 1 0; }
+
+  /* 拉入 / 退出：这一块是重点，单独给一道墨边加粗 */
+  .joinblk { border-width: 2px; }
+  .joinblk .preview {
+    margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+    background: #fdf3dc; border: 1.5px solid #ecdcb6;
+  }
+  .joinblk .preview .say { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+  .joinblk .preview .tx { margin-top: 4px; line-height: 1.55; }
+
+  /* 时段 */
+  .hours { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .hours button {
+    flex: 1 1 calc(50% - 4px); min-width: 0; min-height: 56px;
+    border: 2px solid var(--line-2); border-radius: 12px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+  }
+  .hours button[aria-pressed="true"] {
+    background: var(--bg-2); border-color: var(--line); font-weight: 900;
+    box-shadow: inset 5px 0 0 var(--ok);
+  }
+  .hrline { margin: 10px 0 0; font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <a class="iconbtn" href="elf.html?v=__V__" aria-label="返回小精灵">返回</a>
+    <h1>小精灵设置</h1>
+    <span class="iconbtn ghost" aria-hidden="true">…</span>
+  </header>
+
+  <main class="page">
+
+    <!-- ① 声音 -->
+    <section class="blk">
+      <h2>它的嗓子</h2>
+      <p class="tip">改完点「听一句」，当场听听合不合耳。它的嗓子和小智是分开的，改它不影响小智。</p>
+      <div class="rowset">
+        <span class="lb">音色</span>
+        <div class="seg" data-key="voice">
+          <button type="button" data-v="female">女声</button>
+          <button type="button" data-v="male">男声</button>
+        </div>
+      </div>
+      <div class="rowset">
+        <span class="lb">听您说</span>
+        <div class="seg" data-key="dialect">
+          <button type="button" data-v="auto">自动</button>
+          <button type="button" data-v="mandarin">普通话</button>
+        </div>
+      </div>
+      <div class="filerow">
+        <button class="btn" id="tryvoice" type="button">听一句</button>
+      </div>
+      <p class="tip" style="margin:12px 0 0">
+        「听您说」留在自动就行。实话实说：它念出来只有普通话一个腔，方言只能听懂、念不出来。
+      </p>
+    </section>
+
+    <!-- ② 名字 -->
+    <section class="blk">
+      <h2>怎么叫它</h2>
+      <p class="tip">名字会出现在最上面，也会出现在它说话的旁边。</p>
+      <div class="fld">
+        <span>它叫什么</span>
+        <input type="text" id="nick" maxlength="6" placeholder="小包">
+      </div>
+      <div class="fld">
+        <span>它怎么叫您</span>
+        <input type="text" id="callme" maxlength="8" placeholder="您">
+      </div>
+    </section>
+
+    <!-- ③ 样子 -->
+    <section class="blk">
+      <h2>它的样子</h2>
+      <p class="tip">头像换成您喜欢的照片也行：孙子孙女的照片、一朵花，都行。</p>
+      <div class="avat">
+        <div class="pic" id="avaPrev"></div>
+        <div class="txt" id="avaTxt">现在用的是它本来的样子。</div>
+      </div>
+      <div class="filerow">
+        <button class="btn" id="pickava" type="button">换一张头像</button>
+        <button class="btn" id="clearava" type="button">用回本来的</button>
+      </div>
+      <input type="file" id="avafile" accept="image/*" hidden>
+
+      <h2 style="margin-top:22px;font-size:var(--fs-base)">它屋里的样子</h2>
+      <div class="roomprev" id="roomPrev">
+        <div class="who">
+          <span class="mini" id="roomMini"></span>
+          <span class="bub">今天过得怎么样？</span>
+        </div>
+      </div>
+      <div class="bgs" id="bgs">
+        <button class="b1" type="button" data-v="p1" aria-label="米白"></button>
+        <button class="b2" type="button" data-v="p2" aria-label="浅草绿"></button>
+        <button class="b3" type="button" data-v="p3" aria-label="暖橘"></button>
+        <button class="b4" type="button" data-v="p4" aria-label="淡雾蓝"></button>
+        <button class="b5" type="button" data-v="p5" aria-label="米木"></button>
+        <button class="b6" type="button" data-v="p6" aria-label="淡藕"></button>
+      </div>
+      <div class="filerow">
+        <button class="btn" id="pickbg" type="button">从相册挑一张</button>
+        <button class="btn" id="clearbg" type="button">用回现成的</button>
+      </div>
+      <input type="file" id="bgfile" accept="image/*" hidden>
+      <p class="tip" id="bgstate" style="margin:12px 0 0"></p>
+    </section>
+
+    <!-- ④ 在不在一起说话（重点块） -->
+    <section class="blk joinblk">
+      <h2>让它一起说话吗</h2>
+      <p class="tip">
+        拉进来以后，您跟小智说话时它也在旁边，能插一句、能接话。
+        不想让它听的时候，随时可以请它回屋。
+      </p>
+      <div class="seg" data-key="inChat" style="margin-top:4px">
+        <button type="button" data-v="on">一起说</button>
+        <button type="button" data-v="off">让它回屋</button>
+      </div>
+      <div class="preview">
+        <div class="say" id="joinSay">它会在小智那儿说：</div>
+        <div class="tx" id="joinTx"></div>
+      </div>
+      <p class="tip" style="margin:12px 0 0">
+        这一句只在您下一次打开小智时出现一次，不会一直刷。
+      </p>
+    </section>
+
+    <!-- ⑤ 什么时候开口 -->
+    <section class="blk">
+      <h2>它什么时候主动找您说话</h2>
+      <p class="tip">
+        只在这个时段里，它才会自己开口。一天两三回，每回的话不一样。
+        别的时间它不打扰，您叫它才应。
+      </p>
+      <div class="seg" data-key="chatOn">
+        <button type="button" data-v="on">会主动说</button>
+        <button type="button" data-v="off">不主动说</button>
+      </div>
+      <div class="fld" style="margin-top:16px">
+        <span>从几点</span>
+        <div class="hours" data-key="chatFrom"></div>
+      </div>
+      <div class="fld" style="margin-top:6px">
+        <span>到几点</span>
+        <div class="hours" data-key="chatTo"></div>
+      </div>
+      <p class="hrline" id="hrline">现在是 10 点到 19 点。</p>
+      <!-- 今天说了几次。不写「已推送」—— 网页没有推送，说了留屋里 -->
+      <p class="hrline" id="chatstat" style="margin-top:4px"></p>
+      <p class="tip" style="margin:10px 0 0">
+        它说的话留在它那屋里。您进去就看得见；没进去的时候它不催，
+        也不会响铃 —— 这个网页没有那个本事，我不哄您。
+      </p>
+    </section>
+
+  </main>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script src="assets/elf.js?v=__V__"></script>
+<script>
+(function () {
+  var E = window.YL.elf;
+  var phone = document.querySelector(".phone");
+  var toast = function (t) { YL.toast(phone, t); };
+  var LS = window.YL_LS;
+
+  var HI_IN = "我也在这儿。您跟小智说话，我也听着；想歇会儿，就回屋叫我。";
+  var HI_OUT = "那我先回屋了。有事叫我，我一直都在。";
+
+  /* 时段按钮：起 8/9/10/12，止 17/18/19/21。四个一组，
+     正好两行两列，老人不用在滚轮里挑数字。 */
+  var FROM = [8, 9, 10, 12];
+  var TO = [17, 18, 19, 21];
+
+  function fmtH(h) {
+    if (h === 0) return "半夜 12 点";
+    if (h === 24) return "半夜 12 点";
+    if (h < 6) return "凌晨 " + h + " 点";
+    if (h < 12) return "早上 " + h + " 点";
+    if (h === 12) return "中午 12 点";
+    if (h < 18) return "下午 " + (h - 12) + " 点";
+    return "晚上 " + (h - 12) + " 点";
+  }
+
+  function paintHours() {
+    var st = E.read();
+    [].forEach.call(document.querySelectorAll(".hours"), function (box) {
+      var key = box.dataset.key;
+      var list = key === "chatFrom" ? FROM : TO;
+      var cur = Number(st[key]);
+      box.innerHTML = "";
+      list.forEach(function (h) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.dataset.v = String(h);
+        b.textContent = fmtH(h);
+        b.setAttribute("aria-pressed", String(h === cur));
+        box.appendChild(b);
+      });
+    });
+    document.getElementById("hrline").textContent =
+      "现在是 " + fmtH(Number(st.chatFrom)) + " 到 " + fmtH(Number(st.chatTo)) + "。";
+    paintChatStat();
+  }
+
+  /* 今天说了几次。用的是 elf.js 排好的那张表（chatToday 只看不排），
+     所以这里显示的数跟它屋里真说的是同一个数。
+     关着的时候不显示次数 —— 关都关了，说「今天说了 0 次」像在催他开。 */
+  function paintChatStat() {
+    var el = document.getElementById("chatstat");
+    if (!el) return;
+    var st = E.read();
+    if (!st.chatOn) { el.textContent = "现在是关着的：它不主动开口，您叫它它还应。"; return; }
+    var p = E.chatToday();
+    var n = (p.sent || []).length;
+    var all = (p.at || []).length;
+    if (!all) { el.textContent = "今天这一天的点儿都排完了，明天这个时段它还会开口。"; return; }
+    el.textContent = n === 0
+      ? "今天还没开口。" + (all ? "这一天它大概会说 " + all + " 次。" : "")
+      : "今天已经说了 " + n + " 次，一天大概 " + all + " 次。";
+  }
+
+  function paintSegs() {
+    var st = E.read();
+    [].forEach.call(document.querySelectorAll(".seg[data-key]"), function (box) {
+      var k = box.dataset.key;
+      var cur = st[k];
+      var curStr = (k === "inChat" || k === "chatOn")
+        ? (cur ? "on" : "off")
+        : String(cur);
+      [].forEach.call(box.children, function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.v === curStr));
+      });
+    });
+  }
+
+  function paintJoin() {
+    var st = E.read();
+    document.getElementById("joinSay").textContent =
+      st.inChat ? "它会在小智那儿说：" : "它会在小智那儿说：";
+    document.getElementById("joinTx").textContent = st.inChat ? HI_IN : HI_OUT;
+  }
+
+  function paintFace() {
+    var st = E.read();
+    var prev = document.getElementById("avaPrev");
+    var mini = document.getElementById("roomMini");
+    if (st.faceImg) {
+      prev.innerHTML = '<img alt="小精灵的头像" src="' + st.faceImg + '">';
+      mini.innerHTML = '<img alt="" src="' + st.faceImg + '">';
+      document.getElementById("avaTxt").textContent = "现在用的是您自己选的那张图。";
+    } else {
+      prev.innerHTML = (window.YL && YL.FACE_ELF) || "";
+      mini.innerHTML = (window.YL && YL.FACE_ELF) || "";
+      document.getElementById("avaTxt").textContent = "现在用的是它本来的样子。";
+    }
+  }
+
+  function paintRoom() {
+    var st = E.read();
+    var prev = document.getElementById("roomPrev");
+    var cur = st.room || "p1";
+    if (st.roomImg) {
+      prev.style.backgroundImage = 'url("' + st.roomImg + '")';
+      document.getElementById("bgstate").textContent = "屋里现在用的是您自己选的那张图。";
+    } else {
+      var sw = document.querySelector('#bgs button[data-v="' + cur + '"]');
+      var bg = "";
+      try { bg = sw ? getComputedStyle(sw).backgroundImage : ""; } catch (e) { bg = ""; }
+      prev.style.backgroundImage = (bg && bg !== "none") ? bg : "";
+      document.getElementById("bgstate").textContent = "屋里现在用的是现成背景。";
+    }
+    [].forEach.call(document.getElementById("bgs").children, function (b) {
+      b.setAttribute("aria-pressed", String(!st.roomImg && b.dataset.v === cur));
+    });
+  }
+
+  /* ── 改动即保存（没有「保存」按钮：老人改完会直接按返回）──── */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".seg[data-key] button");
+    if (b) {
+      var box = b.parentElement, k = box.dataset.key, v = b.dataset.v;
+      if (k === "inChat") {
+        var on = v === "on";
+        E.write({ inChat: on, lastHi: "" });
+        /* 留一个待播报标记，下一次进小智那页时由它说一句。
+           不在这一页说完整段：老人改完设置会立刻按返回，
+           话还没念完就被切走了，等于没说。 */
+        try { localStorage.setItem("ylzs_elf_told", on ? "in" : "out"); } catch (err) {}
+        paintSegs();
+        paintJoin();
+        toast(on ? "它跟着您了" : "让它回屋了");
+        // 拉进来/请回屋，立刻让它自己说一遍 —— 光看文字老人不确定成没成
+        YL.speak(on ? HI_IN : HI_OUT, { voice: E.read().voice });
+        return;
+      }
+      if (k === "chatOn") {
+        var con = v === "on";
+        /* 关掉也要把今天的表作废：留着的话，下回一开又接着昨天的节奏说，
+           他会以为这个开关没管用。 */
+        var cur = E.read();
+        E.write({ chatOn: con, chatPlan: { d: "", w: [Number(cur.chatFrom), Number(cur.chatTo)], at: [], sent: [] } });
+        paintSegs();
+        paintChatStat();
+        toast(con ? "它会在那个时段主动找您说话" : "它不再主动开口，您叫它它还应");
+        return;
+      }
+      E.write(k === "voice" ? { voice: v } : { dialect: v });
+      paintSegs();
+      toast("记下了");
+      return;
+    }
+
+    var h = e.target.closest(".hours button");
+    if (h) {
+      var key = h.parentElement.dataset.key;
+      var patch = {};
+      patch[key] = Number(h.dataset.v);
+      E.write(patch);
+      paintHours();
+      toast("记下了");
+      return;
+    }
+
+    var bg = e.target.closest("#bgs button");
+    if (bg) {
+      E.write({ room: bg.dataset.v, roomImg: "" });
+      paintRoom();
+      toast("换好了");
+      return;
+    }
+  });
+
+  /* 名字：边打边存，不等失焦（老人可能打完就按返回，不点别处） */
+  document.getElementById("nick").addEventListener("input", function () {
+    var v = this.value.trim().slice(0, 6);
+    E.write({ nickname: v || "小包" });
+  });
+  document.getElementById("callme").addEventListener("input", function () {
+    var v = this.value.trim().slice(0, 8);
+    E.write({ callMe: v || "您" });
+  });
+
+  document.getElementById("tryvoice").addEventListener("click", function () {
+    var st = E.read();
+    YL.speak("我是" + (st.nickname || "小包") + "。" + (st.callMe || "您") + "今天过得怎么样？", {
+      voice: st.voice,
+      onstart: function () { toast("正在念…"); }
+    });
+  });
+
+  /* 头像：压到 200 宽。头像只在 88px 的框里显示，200 已经够清，
+     再大只是让 localStorage 更快爆掉。 */
+  document.getElementById("pickava").addEventListener("click", function () {
+    var f = document.getElementById("avafile");
+    f.value = ""; f.click();
+  });
+  document.getElementById("avafile").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    shrink(file, 200, function (data, err) {
+      if (err) { toast(err); return; }
+      var r = E.write({ faceImg: data });
+      if (!r.ok) { toast("手机存不下了，换一张小一点的图"); return; }
+      paintFace();
+      toast("换好了");
+    });
+  });
+  document.getElementById("clearava").addEventListener("click", function () {
+    E.write({ faceImg: "" });
+    paintFace();
+    toast("用回它本来的样子了");
+  });
+
+  document.getElementById("pickbg").addEventListener("click", function () {
+    var f = document.getElementById("bgfile");
+    f.value = ""; f.click();
+  });
+  document.getElementById("bgfile").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    shrink(file, 900, function (data, err) {
+      if (err) { toast(err); return; }
+      var r = E.write({ roomImg: data });
+      if (!r.ok) { toast("手机存不下了，换一张小一点的图"); return; }
+      paintRoom();
+      toast("换好了");
+    });
+  });
+  document.getElementById("clearbg").addEventListener("click", function () {
+    E.write({ roomImg: "", room: "p1" });
+    paintRoom();
+    toast("用回米白背景了");
+  });
+
+  /* 相册图先压再存。原图 3–5MB 直接塞 localStorage 会超配额，
+     而且超了是静默失败 —— 老人只会看到「点了没反应」。 */
+  function shrink(file, maxW, cb) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var w = Math.min(maxW, img.width);
+      var h = Math.round(img.height * w / img.width);
+      var cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      var data = "";
+      try { data = cv.toDataURL("image/jpeg", 0.72); } catch (e) { data = ""; }
+      URL.revokeObjectURL(url);
+      if (!data) { cb("", "这张图读不出来，换一张"); return; }
+      cb(data, "");
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      cb("", "这张图打不开，换一张");
+    };
+    img.src = url;
+  }
+
+  var st0 = E.read();
+  document.getElementById("nick").value = st0.nickname || "小包";
+  document.getElementById("callme").value = st0.callMe || "您";
+
+  paintSegs();
+  paintJoin();
+  paintHours();
+  paintFace();
+  paintRoom();
+})();
+</script>
+</body>
+</html>

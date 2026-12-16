@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>陪伴打卡 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  /* 陪伴打卡（2026-11-22 新建，从 elf.html 里拆出来独立成页）
+     一屏三块，从上到下：今天打卡 → 这个月的日历 → 公告栏。
+     用户指定的顺序，中间用一条虚线断开 —— 虚线是「以下是别的部门说话」的分界，
+     不是装饰：上面是您自己的记录，下面是产品对您说的话，混在一起读会串。 */
+  .page { padding: 14px 14px 26px; gap: 14px; }
+
+  /* ① 今天打卡 */
+  .punch { padding: 16px 16px 18px; }
+  .punch .daylb { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; letter-spacing: .5px; }
+  .punch .big { margin: 6px 0 2px; font-size: var(--fs-lg); font-weight: 800; line-height: 1.35; }
+  .punch .fest {
+    display: inline-block; margin: 8px 0 0; padding: 4px 10px;
+    border: 2px solid var(--warn-line); border-radius: 8px;
+    background: var(--warn-bg); color: #6b4c12;
+    font-size: var(--fs-sm); font-weight: 800;
+  }
+  .punch .btn { margin-top: 14px; }
+  .punch .done {
+    margin-top: 14px; display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; border-radius: 12px;
+    border: 2px solid var(--ok); background: #eef3ec;
+  }
+  .punch .done .tick {
+    flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--ok); color: #fff; font-size: 26px; font-weight: 900; line-height: 1;
+  }
+  .punch .done .tx { flex: 1 1 auto; font-weight: 800; line-height: 1.45; }
+  .punch .done .tx span { display: block; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
+  .punch .sum {
+    margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line-3);
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  .punch .sum .n { font-size: var(--fs-xl); font-weight: 900; line-height: 1; color: var(--brand); }
+  .punch .sum .lb { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+
+  /* 标题行：左边标题，右边累计分。
+     分从原来那张独立卡片挪到这儿（2026-12-01 用户要求），
+     做成一颗小徽章而不是大数字 —— 它是「顺带看一眼」的信息，
+     不该跟标题抢注意力。粗数字仍用品牌色，和「今天拿了多少」是同一套。 */
+  .titrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .titrow .big { flex: 1 1 auto; min-width: 0; }
+  .ptsbadge {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: baseline; gap: 3px;
+    padding: 5px 11px; border-radius: 999px;
+    background: var(--brand-soft); border: 2px solid var(--brand-lo);
+    line-height: 1.1;
+  }
+  .ptsbadge .n { font-size: var(--fs-lg); font-weight: 900; color: var(--brand); }
+  .ptsbadge .lb { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2); }
+
+  /* ② 月历 */
+  .cal { padding: 12px 10px 14px; }
+  .calhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+  .calhead .m { font-size: var(--fs-lg); font-weight: 800; }
+  .calnav {
+    flex: 0 0 auto; min-width: var(--tap); min-height: var(--tap);
+    border-radius: 14px; border: 2px solid var(--line-2);
+    background: var(--bg); color: var(--ink);
+    font-size: 24px; font-weight: 800; line-height: 1; cursor: pointer;
+  }
+  .calnav[disabled] { opacity: .35; }
+  .week, .grid7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .week { margin: 2px 0 4px; }
+  .week span { text-align: center; font-size: var(--fs-sm); color: var(--ink-3); font-weight: 700; }
+  .day {
+    aspect-ratio: 1 / 1; display: grid; place-items: center;
+    font-size: var(--fs-sm); font-weight: 700; color: var(--ink);
+    border-radius: 50%;
+  }
+  /* 打过的日子 = 红圈。红是「签到过了」，跟超市积分卡一个意思。
+     但不做成实心红块：一整月二十几个实心红点会读成一屏警告。
+     圈用暗砖红（--danger，对纸底 6:1），内部极浅红垫底。 */
+  .day.on {
+    border: 2.5px solid var(--danger);
+    background: var(--danger-soft);
+    color: #6b2419;
+    font-weight: 900;
+  }
+  /* 今天如果在打过的日子里，就换成暖橘实心 —— 一屏只有这一个实心 */
+  .day.today {
+    background: var(--brand); border-color: var(--brand-lo); color: #fff; font-weight: 900;
+  }
+  /* 今天又在打过卡的日子里：橙实心 + 红圈，两个标记各管一件事。
+     原来这两条状态都画在同一圈 border 上 —— `.day.today` 的 border-color
+     会把 `.day.on` 的红圈改成橙，谁写在后面谁赢。
+     用户 2026-12-01 手机上看到的就是「打过卡的红圈压在今日的橙圈上」，
+     两个圈套在一起，谁也认不出哪个是哪个。
+     现在分工写死：**底色归今天（橙），圆周归打卡（红）**。
+     红圈天然落在橙色范围之外 —— border 画在 background 外侧，
+     所以不需要另加 box-shadow 外环，也不会挤到旁边格子里去。 */
+  .day.on.today {
+    background: var(--brand);
+    border: 3px solid var(--danger);
+    color: #fff;
+  }
+  /* 错过的日子只把颜色退一格，不写「漏了」、不画叉 */
+  .day.miss { color: #a89f90; }
+  .day.future { color: #bdb4a4; }
+  .day.blank { visibility: hidden; }
+  .calleg { margin: 10px 2px 0; display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+  .calleg i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; }
+  .calleg .k1 { border: 2.5px solid var(--danger); background: var(--danger-soft); }
+  .calleg .k2 { background: var(--brand); }
+
+  /* ③ 虚线分界 + 公告栏 */
+  .dash { border-top: 2px dashed var(--line-2); margin: 2px 4px; }
+  .board .hd {
+    font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2);
+    letter-spacing: 2px; margin: 0 2px 2px;
+  }
+  .board ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .board li {
+    padding-left: 12px; border-left: 5px solid var(--warn-line);
+    line-height: 1.55;
+  }
+  .board li b { display: block; font-weight: 800; }
+  .board li span { font-size: var(--fs-sm); color: var(--ink-2); }
+  .howto { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <a class="iconbtn" href="elf.html?v=__V__" aria-label="返回小精灵">返回</a>
+    <h1>陪伴打卡</h1>
+    <span class="iconbtn ghost" aria-hidden="true">…</span>
+  </header>
+
+  <main class="page">
+
+    <!-- ① 今天的打卡 -->
+    <section class="card punch">
+      <div class="daylb" id="todayLabel">今天</div>
+      <!-- 2026-12-01 用户要求：下面那张「我的积分」整张卡删掉，
+           只把累计分挪到标题右边，标题改成「感谢您今日的陪伴」。
+           为什么删：卡里那两段（「平常一天 10 分；节日头一天按日子算…」
+           「积分只攒不花…」）是写给做产品的人看的，老人站在打卡页前
+           只想知道两件事 —— 今天打过没有、我一共攒了多少。
+           而且原来一屏里有两个「10 分」（卡上一个、回执一句），
+           看起来像重复计了一次。 -->
+      <div class="titrow">
+        <div class="big" id="punchTitle">今天还没打卡</div>
+        <div class="ptsbadge" title="累计积分">
+          <span class="n" id="pts">0</span><span class="lb">分</span>
+        </div>
+      </div>
+      <div id="festBox"></div>
+      <button class="btn primary" id="punchBtn" type="button">今天打卡</button>
+      <p class="howto" id="punchHint" style="margin:12px 0 0"></p>
+    </section>
+
+    <!-- ② 这个月的日历 -->
+    <section class="card cal">
+      <div class="calhead">
+        <button class="calnav" id="calPrev" type="button" aria-label="上个月">‹</button>
+        <span class="m" id="calMonth">11 月</span>
+        <button class="calnav" id="calNext" type="button" aria-label="下个月">›</button>
+      </div>
+      <div class="week">
+        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+      </div>
+      <div class="grid7" id="calGrid"></div>
+      <div class="calleg">
+        <span><i class="k1"></i>打过卡</span>
+        <span><i class="k2"></i>今天</span>
+      </div>
+    </section>
+
+    <div class="dash" role="separator" aria-label="以下为公告"></div>
+
+    <!-- ③ 公告栏 -->
+    <section class="board">
+      <p class="hd">公告栏</p>
+      <div class="card">
+        <ul>
+          <li>
+            <b>小包现在听得懂土话了</b>
+            <span>四川话、粤语、上海话都能认，您不用先选。</span>
+          </li>
+          <li>
+            <b>吃药、复查可以设提醒了</b>
+            <span>在小精灵页聊天框上面那颗「提醒」里，说一声就记下。</span>
+          </li>
+          <li>
+            <b>小包会说天气了</b>
+            <span>晚上 7 点它会说一句明天几度、要不要带伞。时间能自己改。</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script src="assets/elf.js?v=__V__"></script>
+<script>
+(function () {
+  var E = window.YL.elf;
+  var toast = function (t) { YL.toast(document.querySelector(".phone"), t); };
+
+  /* ── 今天的打卡 ─────────────────────────────────── */
+  function paintPunch() {
+    var d = new Date();
+    var t = E.today();
+    var g = E.gainOf(t);
+    var done = E.checkedOn(t);
+    var st = E.read();
+
+    document.getElementById("todayLabel").textContent =
+      (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 · 星期" + "日一二三四五六".charAt(d.getDay());
+    document.getElementById("pts").textContent = String(st.points || 0);
+    /* 原来这里还要往 ptsHow 里灌两行说明（积分怎么算、只攒不花、不会过期）。
+       2026-12-01 用户要求「积分累计数量、介绍等那一栏全部删除」，
+       那张卡片和 ptsHow 这个节点已经一起删了 —— 别再往它写，否则 null 报错。
+       分数本身还在，挪到了标题右边那颗徽章里。 */
+
+    var fest = document.getElementById("festBox");
+    if (g.fest) {
+      fest.innerHTML = '<span class="fest">今天是' + g.fest + (g.first ? "，头一天" : "") +
+        '，打卡 ' + g.gain + ' 分</span>';
+    } else {
+      fest.innerHTML = "";
+    }
+
+    var title = document.getElementById("punchTitle");
+    var btn = document.getElementById("punchBtn");
+    var hint = document.getElementById("punchHint");
+
+    if (done) {
+      title.textContent = "感谢您今日的陪伴";
+      // 打卡按钮换成一个「已打卡」的回执条，不再留一颗点了没用的按钮
+      btn.style.display = "none";
+      hint.innerHTML = "今天拿了 " + st.checks[t] + " 分。明天再来，小包等着您。";
+      if (!document.getElementById("doneBox")) {
+        var box = document.createElement("div");
+        box.className = "done";
+        box.id = "doneBox";
+        box.innerHTML = '<span class="tick" aria-hidden="true">✓</span>' +
+          '<span class="tx">今天已经打过卡<span>连着 ' + E.streak() + ' 天</span></span>';
+        btn.parentNode.insertBefore(box, btn);
+      } else {
+        document.querySelector("#doneBox .tx").innerHTML =
+          "今天已经打过卡<span>连着 " + E.streak() + " 天</span>";
+      }
+    } else {
+      title.textContent = "今天还没打卡";
+      btn.style.display = "";
+      hint.textContent = "点一下就算打过了，一天一回。";
+      var old = document.getElementById("doneBox");
+      if (old) old.parentNode.removeChild(old);
+    }
+  }
+
+  document.getElementById("punchBtn").addEventListener("click", function () {
+    var r = E.doCheck();
+    if (!r.ok) { toast("手机存不下了，先清一点空间再来"); return; }
+    paintPunch();
+    paintCal();
+    if (r.already) { toast("今天已经打过了"); return; }
+    toast("+" + r.gain + " 分" + (r.fest ? "，" + r.fest + "多给一点" : ""));
+    // 打完卡让小包说一句，别只是数字变了
+    setTimeout(function () {
+      if ((localStorage.getItem("ylzs_speak") || "on") === "on") {
+        YL.speak("记上了。" + (r.fest ? "今天过节，多给您几个。" : "") + "咱们一起 " + E.daysTogether() + " 天了。", {});
+      }
+    }, 260);
+  });
+
+  /* ── 月历 ────────────────────────────────────────
+     只画「哪天打过卡」。数据来自 checks，没有的就空着。
+     往前的月份能翻，往后的不给翻 —— 未来的日子没法打卡。 */
+  var now = new Date();
+  var todayY = now.getFullYear();
+  var todayM = now.getMonth();
+  var cur = { y: todayY, m: todayM };
+
+  function paintCal() {
+    document.getElementById("calMonth").textContent =
+      (cur.m + 1) + " 月" + (cur.y !== todayY ? " · " + cur.y : "") +
+      (cur.y === todayY && cur.m === todayM ? "" : "");
+
+    var first = new Date(cur.y, cur.m, 1);
+    var days = new Date(cur.y, cur.m + 1, 0).getDate();
+    var grid = document.getElementById("calGrid");
+    grid.innerHTML = "";
+
+    for (var i = 0; i < first.getDay(); i++) {
+      var b = document.createElement("span");
+      b.className = "day blank";
+      grid.appendChild(b);
+    }
+    for (var d = 1; d <= days; d++) {
+      var s = document.createElement("span");
+      s.className = "day";
+      s.textContent = d;
+      var key = cur.y + "-" + (cur.m + 1 < 10 ? "0" : "") + (cur.m + 1) + "-" + (d < 10 ? "0" : "") + d;
+      var isToday = (cur.y === todayY && cur.m === todayM && d === now.getDate());
+      var future = (cur.y > todayY) || (cur.y === todayY && cur.m > todayM) ||
+        (cur.y === todayY && cur.m === todayM && d > now.getDate());
+
+      if (E.checkedOn(key)) {
+        s.classList.add(isToday ? "today" : "on");
+      } else if (future) {
+        s.classList.add("future");
+      } else if (!isToday) {
+        s.classList.add("miss");
+      } else {
+        /* 今天还没打卡：还是那颗暖橘实心。虚线只在这里出现一次太容易被误读，
+           而「今天」这件事必须一眼认出来 —— 打没打卡看的是数字圈不圈红。 */
+        s.classList.add("today");
+      }
+      grid.appendChild(s);
+    }
+    document.getElementById("calNext").disabled = (cur.y === todayY && cur.m === todayM);
+  }
+
+  document.getElementById("calPrev").addEventListener("click", function () {
+    cur.m -= 1;
+    if (cur.m < 0) { cur.m = 11; cur.y -= 1; }
+    paintCal();
+  });
+  document.getElementById("calNext").addEventListener("click", function () {
+    if (cur.y === todayY && cur.m === todayM) return;
+    cur.m += 1;
+    if (cur.m > 11) { cur.m = 0; cur.y += 1; }
+    paintCal();
+  });
+
+  paintPunch();
+  paintCal();
+})();
+</script>
+</body>
+</html>

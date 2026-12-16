@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* ── 「我的」重排（2026-12-14 用户原话：「请优化此页面 ui 设计」）──
+     上一版是三个同样描边、同样圆角的框从上排到下：身份 / 帖子 / 七个入口，
+     三块的视觉重量一模一样，老人扫一眼不知道先从哪儿看；底部还孤零零挂一颗
+     「退出」，那颗键从来没绑过处理器（点了什么都不发生）。
+     现在分三层，层次靠位置和字重分，不靠多画一个框：
+       ① 顶上一条**不带框**的身份行 —— 这是谁在用这台手机
+       ② 「我的帖子」—— 他自己发出去的东西
+       ③ 两组入口 —— 记录（日记/记着的事/健康）与更多（常识/家人/设置/关于）
+     框从 3 个降到 2 个，小标题放到框外，行与行之间用一条发丝线分开，
+    不用每行一个框（那会变成七个小方块，比原来更碎）。 */
+  .me-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 4px 16px;
+    border-bottom: 2px solid var(--line);
+  }
+  /* 头像改成方形工牌，和社区页、对话区统一语言。
+     颜色用湖蓝 —— 全套配色里湖蓝的语义就是「老人自己」，
+     所以「我的」页出现湖蓝是唯一正确的用法，不是随手挑的色。 */
+  .me-head .ava {
+    width: 68px; height: 68px; border-radius: 10px;
+    background: var(--me); color: #fff; border: 2px solid var(--me-lo);
+    display: grid; place-items: center; font-size: 26px; font-weight: 800;
+    box-shadow: inset 0 3px 0 var(--me-hi), inset 0 -4px 0 var(--me-lo);
+    flex: 0 0 auto;
+  }
+  .me-head .nm { font-size: var(--fs-lg); font-weight: 900; }
+  .me-head .sub { margin-top: 4px; font-size: var(--fs-sm); color: var(--ink-2); }
+
+  .grp { margin-top: 18px; }
+  /* 小标题在框外：一行字 + 一条被拉到头的细线。
+     细线不是装饰，是把「这一组到这儿为止」说清楚 —— 没有它，
+     两个框之间那 18px 空白跟框内的 0 空白分不出是两种关系。 */
+  .grp > .bh {
+    display: flex; align-items: center; gap: 10px;
+    margin: 0 2px 8px;
+    font-size: var(--fs-base); font-weight: 800; color: var(--ink-2);
+  }
+  .grp > .bh::after {
+    content: ""; flex: 1 1 auto; height: 1.5px; background: var(--line-3);
+  }
+  .grpbox {
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .rowitem {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 66px; padding: 0 16px;
+    text-decoration: none; color: var(--ink);
+    font-size: var(--fs-base); font-weight: 700;
+  }
+  /* 行与行之间一条发丝线，不是每行一个边框 ——
+     七个框会变成七个「按钮」，老人会以为要点七次才办得完一件事。 */
+  .rowitem + .rowitem { border-top: 1.5px solid var(--line-3); }
+  .rowitem .svgi { width: 24px; height: 24px; color: var(--ink-2); }
+  .rowitem .r { margin-left: auto; color: var(--ink-3); font-size: var(--fs-sm); font-weight: 700; }
+  .rowitem:active { background: var(--brand-soft); }
+  .rowitem:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; }
+
+  /* 每条帖子拉开距离：标题一行、状态一行，中间留 6px 气口。
+     上一版把两行挤在 72px 的居中行里，三条连成一坨，看不出是三条。 */
+  .postrow {
+    flex-wrap: wrap; align-items: flex-start;
+    min-height: 0; padding: 14px 16px; gap: 6px 10px;
+  }
+  .postrow .ptitle {
+    flex: 1 1 100%; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font-weight: 800;
+  }
+  .postrow .state { margin-left: 0; }
+
+  .mhint { font-size: var(--fs-sm); color: var(--ink-2); padding: 14px 16px; line-height: 1.7; }
+  .mhint a { color: var(--me); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* 帖子状态：一个点 + 一句话 ──────────────────────────────
+     试过「彩色胶囊」和「下划线」都不行：胶囊是色块，三个状态三种底色
+     就是三块彩色；下划线在中文里读起来像超链接，老人会去点它。
+     点 + 文字是最轻的记号：不用颜色也知道「这是个状态」，
+     颜色只负责回答「是哪一种」。 */
+  .state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: var(--fs-sm);
+    font-weight: 800;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--ink-2);
+  }
+  .state::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--line-2);
+  }
+  .state.pass::before { background: var(--ok); }
+  .state.pending::before { background: var(--warn-line); }
+  .state.reject { color: var(--danger); }
+  .state.reject::before { background: var(--danger); }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- 顶栏只留标题（2026-12-14）。原来左右各挂一颗 ghost 按钮，
+       一颗写「返回」、一颗写「…」，两颗都 tabindex=-1、也没绑处理器 ——
+       看着能点，点了不动，老人会以为手机卡了。这是 tab 页，本来就没有返回。 -->
+  <header class="topbar">
+    <h1>我的</h1>
+  </header>
+
+  <main class="page">
+
+    <div class="me-head">
+      <!-- 名字和头像由脚本填（用他在欢迎页设的称呼，没设过就叫「邻居」）。
+           「幸福里 · 用了 23 天」原来写死在这儿 —— 小区名和天数都是编的，
+           演示视频里一被问「您住哪个院」就露馅，2026-12-10 整行删掉。
+           现在这句只说一件真事：这页上的东西都在他自己的手机上。 -->
+      <div class="ava" id="meAva">邻</div>
+      <div>
+        <div class="nm" id="meName">邻居</div>
+        <div class="sub">这手机上记的，都在这儿</div>
+      </div>
+    </div>
+
+    <section class="grp">
+      <div class="bh">我的帖子</div>
+      <div class="grpbox">
+        <!-- 这一块原来是三条写死的假帖子（「楼上半夜老有动静」那种）。
+             老人发完帖进「我的」，看到的是三条别人的、且审核到哪一步一个字没有。
+             现在按本机记下的 id 去后端反查真实状态，四种状态各有各的说法。 -->
+        <div id="myPosts"><div class="mhint">正在看…</div></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="bh">我的记录</div>
+      <div class="grpbox">
+        <a class="rowitem" href="elf.html?v=__V__"><span class="svgi" data-ic="elf" aria-hidden="true"></span>小精灵日记<span class="r">›</span></a>
+        <a class="rowitem" href="memo.html?v=__V__"><span class="svgi" data-ic="memo" aria-hidden="true"></span>我记着的事<span class="r">›</span></a>
+        <a class="rowitem" href="health.html?v=__V__"><span class="svgi" data-ic="hospital" aria-hidden="true"></span>健康报告<span class="r">›</span></a>
+      </div>
+    </section>
+
+    <section class="grp">
+      <div class="bh">更多</div>
+      <div class="grpbox">
+        <a class="rowitem" href="help.html?v=__V__"><span class="svgi" data-ic="bulb" aria-hidden="true"></span>生活常识<span class="r">偏方对照官方做法</span></a>
+        <!-- 2026-12-12 删掉「我提的意见」「我要说一句」两行。
+             用户原话：这一页太长了，作为 MVP 实用性不大，先都删了。
+             两页本身留着（feedback.html / complaint.html 还都能直接打开），
+             只是「我的」页不再给入口 —— 以后要恢复，加回两个 <a> 就行。
+             删的是一个指向，不是一套能力：小智那边的情绪识别走的是
+             emotion.py，跟这两行没有关系，删了照样在。 -->
+        <a class="rowitem" href="family.html?v=__V__"><span class="svgi" data-ic="lock" aria-hidden="true"></span>家人看这条<span class="r" id="famRow">›</span></a>
+        <a class="rowitem" href="settings.html?v=__V__"><span class="svgi" data-ic="gear" aria-hidden="true"></span>设置<span class="r">›</span></a>
+        <a class="rowitem" href="chat.html?v=__V__"><span class="svgi" data-ic="me" aria-hidden="true"></span>关于我们<span class="r">›</span></a>
+      </div>
+    </section>
+
+    <!-- 底部那颗「退出」删了（2026-12-14）。它从来没绑过处理器：
+         点了什么都不发生，而老人会以为「退出登录」失败了。
+         浏览器里也没有「退出应用」这回事，只有关掉标签页 ——
+         做不到的事不留一个键在那儿假装。 -->
+
+  </main>
+
+  <!-- 意见反馈：入口原来指向 chat.html（点了进聊天，等于没有落地页），
+       中间改成就地弹层（能说，但说完就没了），现在单独一页 feedback.html：
+       上面随时能说，下面能看见自己说过的每一条。
+       「说过的话有地方可查」才是老人真正要的那个回执，弹层给不了。 -->
+
+  <nav class="tabbar">
+    <a href="community.html?v=__V__"><span class="k">🏘</span>社区</a>
+    <a href="chat.html?v=__V__"><span class="k">💬</span>小智</a>
+    <a href="me.html?v=__V__" aria-current="page"><span class="k">👤</span>我的</a>
+  </nav>
+
+</div>
+<script src="assets/app.js?v=__V__"></script>
+<script>
+/* 家庭码显示在这一行右边。为什么显示出来：家属得先知道码才能看，
+   而这个码只存在老人这台手机上 —— 不显示，家属就没有入口。 */
+(function () {
+  try {
+    var c = (window.YL && YL.famCode) ? YL.famCode() : "";
+    var r = document.getElementById("famRow");
+    if (c && r) r.textContent = "码 " + c + " ›";
+  } catch (e) {}
+})();
+
+/* 名字用他在欢迎页设的称呼（2026-12-10）。
+   原来这一块写死「张大妈」，而社区里发的帖署名是「张秀兰」——
+   同一个老人在两处叫两个名字。没设过就留着演示名，不显示空白。 */
+(function () {
+  try {
+    var nm = String(localStorage.getItem("ylzs_callme") || "").trim();
+    if (!nm) return;
+    var n = document.querySelector(".me-head .nm");
+    var a = document.querySelector(".me-head .ava");
+    if (n) n.textContent = nm;
+    /* 头像是工牌上的名字，取最后两个字 —— 和 post.html 里
+       `(isNew ? "我" : d.name).slice(-2)` 同一个取法。
+       两处取法不同的话，「张秀兰」在这页是「兰」、在帖子里是「秀兰」。 */
+    if (a) a.textContent = nm.slice(-2);
+  } catch (e) {}
+})();
+
+/* ── 我的帖子（2026-12-10）───────────────────────────────
+   四种状态各有各的说法，一句都不许含糊：
+     queued  = 交上去了，正在人工复核（不是「已通过」，我们没那么快）
+     ok      = 已经放出来给大家看了
+     pending = 被人举报，从社区撤下
+     缺省    = 老数据没这个字段，只说「看过了」，不替它编一个状态
+   连不上时单独一句「这会儿连不上」—— 帖子还在，是这条线断了，
+   不能写成「您还没发过帖子」，那是把两件事混成一件。 */
+(function () {
+  var box = document.getElementById("myPosts");
+  if (!box) return;
+
+  var LABEL = {
+    queued:  { t: "正在让人看一眼", c: "pending" },
+    ok:      { t: "已经给大家看了", c: "pass" },
+    pending: { t: "撤下来了", c: "reject" }
+  };
+
+  function hint(text) {
+    box.textContent = "";
+    var p = document.createElement("div");
+    p.className = "mhint";
+    p.textContent = text;
+    box.appendChild(p);
+    return p;
+  }
+
+  function firstLine(s) {
+    var a = String(s || "").split("\n");
+    for (var i = 0; i < a.length; i++) if (a[i].trim()) return a[i].trim();
+    return "（这条没有文字）";
+  }
+
+  function paint(posts) {
+    box.textContent = "";
+    posts.forEach(function (p) {
+      var a = document.createElement("a");
+      a.className = "rowitem postrow";
+      a.href = "post.html?id=" + p.id;
+
+      var t = document.createElement("span");
+      t.className = "ptitle";
+      /* 切法跟社区列表同一份（2026-12-14）：这一行只有一行为宽，
+         拿文章的第一段当标题；切不出标题的老帖才退回首行。 */
+      var sp = (window.YL && YL.splitPost) ? YL.splitPost(p.text || "") : [];
+      t.textContent = sp[0] || firstLine(p.text);
+      a.appendChild(t);
+
+      var m = LABEL[p.review_status] || { t: "看过了", c: "" };
+      if (p.taken_down) m = { t: "撤下来了", c: "reject" };
+      var st = document.createElement("span");
+      st.className = "state " + m.c;
+      st.textContent = m.t;
+      a.appendChild(st);
+
+      box.appendChild(a);
+    });
+  }
+
+  (async function go() {
+    /* 三个都查：手机可能缓存着上一版 app.js（没有 reviewWatch），
+       少查一个就是一个抛出去的错误，页面看着像坏了。 */
+    if (!(window.YL && YL.myPostIds && YL.reviewWatch)) {
+      hint("这会儿连不上，等会儿再看。");
+      return;
+    }
+    if (!YL.myPostIds().length) {
+      var p = hint("您还没发过帖子。");
+      var a = document.createElement("a");
+      a.href = "community.html";
+      a.textContent = "去社区看看 ›";
+      p.appendChild(document.createTextNode(" "));
+      p.appendChild(a);
+      return;
+    }
+    /* 只发一次请求：reviewWatch 顺手把「上次审核中、这次过了」那句也弹了，
+       再单独拉一次就是两次往返。 */
+    var posts = await YL.reviewWatch();
+    if (!posts) {
+      hint("这会儿连不上，等会儿再看。帖子没丢，是这条线断了。");
+      return;
+    }
+    if (!posts.length) {
+      hint("您的帖子撤下来了，社区里看不到了。");
+      return;
+    }
+    paint(posts);
+  })();
+})();
+</script>
+</body>
+</html>

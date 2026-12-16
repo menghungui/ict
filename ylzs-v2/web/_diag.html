@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>溢出诊断</title>
+<style>body{font:14px monospace;background:#fff;color:#000;margin:0}pre{white-space:pre-wrap;padding:8px}</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<div id="frames" style="position:absolute;left:-9999px;top:0"></div>
+<script>
+var PAGES = ["index.html","chat.html","chat.html?menu=1","community.html","post.html?id=3","elf.html","elfcheck.html","elfremind.html","elfset.html","elfadopt.html","memo.html","health.html","settings.html","phone.html","browse.html?k=pay&pet=1","me.html"];
+var W = 430;
+var out = [];
+var i = 0;
+/* 小精灵页在没领养时会自动跳到领养页，那样 elf.html 就测不到了。
+   这里补一个「三天前领养过」的种子；本机已有数据就不动，免得冲掉演示数据。 */
+try {
+  if (!localStorage.getItem("ylzs_elf_v1")) {
+    localStorage.setItem("ylzs_elf_v1", JSON.stringify({ adoptedAt: Date.now() - 3 * 86400000 }));
+  }
+} catch (e) {}
+var FSQ = new URLSearchParams(location.search).get("fs");
+if (FSQ) { try { localStorage.setItem("ylzs_fs", FSQ); } catch (e) {} }
+function nextPage() {
+  if (i >= PAGES.length) { document.getElementById("out").textContent = out.join("\n"); document.title = "DONE"; return; }
+  var url = PAGES[i++];
+  var f = document.createElement("iframe");
+  f.style.width = W + "px"; f.style.height = "932px"; f.style.border = "0";
+  document.getElementById("frames").appendChild(f);
+  f.onload = function () {
+    try {
+      var d = f.contentDocument, w = f.contentWindow;
+      var de = d.documentElement;
+      var lines = [];
+      lines.push("=== " + url + " | doc.scrollWidth=" + de.scrollWidth + " body.scrollWidth=" + d.body.scrollWidth + " inner=" + w.innerWidth);
+      var over = [];
+      var all = d.querySelectorAll("*");
+      for (var k = 0; k < all.length; k++) {
+        var el = all[k], r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.right > W + 0.5) {
+          var cs = w.getComputedStyle(el);
+          if (cs.position === "fixed") { /* fixed 也记 */ }
+          over.push(el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().replace(/\s+/g, ".") : "") + " right=" + Math.round(r.right) + " w=" + Math.round(r.width));
+        }
+      }
+      lines.push("  溢出元素 " + over.length + " 个");
+      lines = lines.concat(over.slice(0, 12).map(function (x) { return "    " + x; }));
+      out.push(lines.join("\n"));
+    } catch (e) { out.push("=== " + url + " ERR " + e.message); }
+    setTimeout(nextPage, 60);
+  };
+  f.src = url;
+}
+nextPage();
+</script>
+</body>
+</html>

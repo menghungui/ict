@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我要说一句 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 投诉页。为什么单独做一页，而不是复用「意见反馈」
+     ------------------------------------------------
+     用户 2026-11-24 第③条：「考虑建立一个真正的投诉页面，给老人情绪一个出口，
+     并真正的去收集导致老人不满的原因」。意见反馈收的是「想加点什么」，
+     这一页收的是「哪儿让他不痛快」—— 两种情绪不一样，混在一张表里，
+     复盘的时候分不出哪句是期待、哪句是委屈。
+
+     三处刻意的克制
+     --------------
+     1. 不写「已受理」「处理中」。我们没有工单系统，写那个就是编。
+        能说的是「记下了」，而且这句话是真的：后端有一条记录。
+     2. 不写「我们一定改好」。改不改得了要看具体是什么事，先承诺再做不到，
+        比不承诺更伤人。能承诺的是「送到」—— 这一条我们做得到。
+     3. 不逼他写字。「说不出来」是常态，光点一个「答得不对」也要能提交。
+        老人表达不满的方式常常是沉默，不能因为沉默就收不到。 */
+
+  .lead {
+    font-size: var(--fs-base); line-height: 1.75; color: var(--ink);
+    margin: 2px 0 4px;
+  }
+  .lead b { font-weight: 800; }
+
+  .picks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .pick {
+    font: inherit; font-size: var(--fs-base); font-weight: 700;
+    min-height: 56px; padding: 0 18px; border-radius: 999px;
+    border: 2px solid var(--line-2); background: var(--card); color: var(--ink);
+    /* 一行放不下就折行，绝不缩小字号 —— 老人看不清的按钮等于没有 */
+    flex: 0 0 auto;
+  }
+  .pick[aria-pressed="true"] {
+    border-color: var(--ink); background: var(--ink); color: var(--card);
+  }
+
+  .saycard { margin-top: 12px; }
+
+  /* 2026-12-05：原来这里是 var(--soft) —— 这个变量在 app.css 里不存在，
+     所以这一整条声明一直作废，卡片其实没有底色。改成真有的 --bg-2
+     （比纸深一档的暖米）。这类错不报错，只是「看着也还行」。 */
+  .done {
+    display: none; margin-top: 14px; padding: 16px 14px;
+    border-radius: 16px; background: var(--bg-2);
+    font-size: var(--fs-base); line-height: 1.8; color: var(--ink);
+  }
+  .done.show { display: block; }
+  .done b { font-weight: 800; }
+
+  .foot {
+    margin: 14px 2px 0; font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.75;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>我要说一句</h1>
+    <button class="iconbtn ghost" tabindex="-1" aria-hidden="true">…</button>
+  </header>
+
+  <main class="page">
+
+    <div class="card">
+      <p class="lead">
+        这儿<b>没有真人在后头坐着</b>。<br>
+        您哪儿不痛快，点一下就行，说不出来也没关系。
+      </p>
+
+      <div class="picks" id="picks">
+        <button type="button" class="pick" data-k="答得不对">答得不对</button>
+        <button type="button" class="pick" data-k="听不懂我说啥">听不懂我说啥</button>
+        <button type="button" class="pick" data-k="太啰嗦">太啰嗦</button>
+        <button type="button" class="pick" data-k="冷冰冰">冷冰冰</button>
+        <button type="button" class="pick" data-k="让我生气">让我生气</button>
+        <button type="button" class="pick" data-k="办事没办成">办事没办成</button>
+        <button type="button" class="pick" data-k="别的">别的</button>
+      </div>
+
+      <div class="saycard" id="composer"></div>
+
+      <div class="done" id="done">
+        <b>记下了。</b><br>
+        这条会原样送到做这个软件的人手里。<br>
+        您的不满，就是我们要改的地方。
+      </div>
+    </div>
+
+    <div class="foot">
+      这里只记您说的话、和您点的哪个格子。不记位置，不记别的。
+    </div>
+
+  </main>
+
+  <nav class="tabbar">
+    <a href="community.html?v=__V__"><span class="k">🏘</span>社区</a>
+    <a href="chat.html?v=__V__"><span class="k">💬</span>小智</a>
+    <a href="me.html?v=__V__" aria-current="page"><span class="k">👤</span>我的</a>
+  </nav>
+
+</div>
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  var picked = [];
+  var done = document.getElementById("done");
+  var box = document.getElementById("picks");
+
+  /* 一次能给好几条。老人说「又听不懂又啰嗦」是常事，
+     逼他单选等于让他删掉一半的委屈。 */
+  box.addEventListener("click", function (e) {
+    var b = e.target.closest(".pick");
+    if (!b) return;
+    var k = b.getAttribute("data-k");
+    var i = picked.indexOf(k);
+    if (i >= 0) { picked.splice(i, 1); b.setAttribute("aria-pressed", "false"); }
+    else { picked.push(k); b.setAttribute("aria-pressed", "true"); }
+  });
+
+  function send(text) {
+    var body = {
+      kind: picked.join("、"),
+      text: text || "",
+      code: (window.YL && YL.famCode) ? YL.famCode() : ""
+    };
+    return YL.req("/api/v2/complaint", { method: "POST", body: body });
+  }
+
+  function show() {
+    done.classList.add("show");
+    if (done.scrollIntoView) {
+      try { done.scrollIntoView({ block: "center" }); } catch (e) {}
+    }
+  }
+
+  YL.ChatInput(document.getElementById("composer"), {
+    placeholder: "说一句",
+    /* 这一页也没有「＋」菜单可开（onMenu 没给）。留着那颗键就是一颗假开关：
+       点下去只有 aria-expanded 翻个身，面板不出来（2026-12-14 一并治）。 */
+    more: false,
+    onSend: async function (t) {
+      if (!picked.length && (!t || t.length < 2)) {
+        YL.toast(document.querySelector(".phone"), "点一个格子，或者说一句");
+        return;
+      }
+      var r = await send(t);
+      if (r && r.__err) {
+        YL.toast(document.querySelector(".phone"), r.__err);
+        return;
+      }
+      show();
+    }
+  });
+
+  /* 只点了格子、没写字的人也要能交上去。
+     没写字的时候按钮在输入框那一排里，所以这里再挂一颗「就这么交」。 */
+  var bar = document.createElement("div");
+  bar.style.cssText = "margin-top:12px;display:flex;gap:10px";
+  var only = document.createElement("button");
+  only.type = "button";
+  only.className = "btn";
+  only.style.cssText = "min-height:56px;padding:0 22px";
+  only.textContent = "就这么交";
+  only.addEventListener("click", async function () {
+    if (!picked.length) {
+      YL.toast(document.querySelector(".phone"), "先点一个格子");
+      return;
+    }
+    var r = await send("");
+    if (r && r.__err) { YL.toast(document.querySelector(".phone"), r.__err); return; }
+    show();
+  });
+  bar.appendChild(only);
+  document.getElementById("composer").parentNode.appendChild(bar);
+
+  document.getElementById("back").addEventListener("click", function () {
+    history.length > 1 ? history.back() : (location.href = "me.html");
+  });
+})();
+</script>
+</body>
+</html>

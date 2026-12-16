@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  html, body { background: var(--bg); }
+  .splash {
+    min-height: 100vh; display: grid; place-items: center;
+    color: var(--ink-2); font-size: var(--fs-base); text-align: center; padding: 24px;
+  }
+  .splash a { color: var(--brand); font-weight: 700; }
+</style>
+<script>
+  /* 打开网址先看是不是第一次来（2026-11-24 改）。
+     第一次 → 欢迎页，问一句怎么称呼；填过 → 直接进小智。
+     原来这里是一个「微信一键登录」欢迎页，对老人是一次多余的点击——
+     没有账号体系、没有验证码，那个页面不承担任何功能，只挡了一步。
+     用 replace 而不是 href：返回键不会退回这张空页。
+     带上 ?v= 是为了绕开手机浏览器缓存的旧 chat.html（打包时填真实版本号）。 */
+  (function () {
+    var first = true;
+    try { first = !(localStorage.getItem("ylzs_callme") || "").trim(); } catch (e) {}
+    location.replace((first ? "welcome.html?v=__V__" : "chat.html?v=__V__"));
+  })();
+</script>
+</head>
+<body>
+<div class="splash">
+  <p>正在打开…<br><a href="welcome.html?v=__V__">没跳过去，点这里</a></p>
+</div>
+</body>
+</html>

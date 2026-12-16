@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>交电费</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="back" onclick="history.length>1?history.back():window.close()" aria-label="返回">←</button>
+  <h1>交电费</h1>
+</div>
+
+<div id="stage">
+  <div class="card">
+    <span class="label">户号</span>
+    <div class="value">0216 ****  7381</div>
+    <div class="hint">张桂兰　国网河南省电力公司</div>
+  </div>
+
+  <div class="card">
+    <span class="label">本期应缴</span>
+    <div class="amount"><span class="unit">元</span>86.40</div>
+    <div class="hint">用电 128 度　账期 2026-10-01 至 2026-10-31</div>
+  </div>
+
+  <div class="card">
+    <span class="label">缴费金额</span>
+    <div class="choices" id="choices">
+      <button class="choice on" data-v="86.40">86.40</button>
+      <button class="choice" data-v="100">100</button>
+      <button class="choice" data-v="200">200</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="btn" onclick="pay()">确认缴费</button>
+  </div>
+
+  <div class="tip">
+    这个页面是演示页面，不会真的扣钱。真实使用时，这里接国网缴费通道。
+  </div>
+</div>
+
+<div id="doneBox" class="done">
+  <div class="mark">✓</div>
+  <div class="big">缴费成功</div>
+  <div class="sub" id="doneAmount">已缴 86.40 元</div>
+  <div class="sub">电费已到账，下次出账会提前提醒您</div>
+  <button class="btn ghost" onclick="history.length>1?history.back():window.close()">返回小智</button>
+</div>
+
+<div class="footer-note">银龄智声 · 生活办事演示页</div>
+
+<script>
+  var picked = "86.40";
+  document.getElementById("choices").addEventListener("click", function (e) {
+    var btn = e.target.closest(".choice");
+    if (!btn) return;
+    [].forEach.call(this.children, function (c) { c.classList.remove("on"); });
+    btn.classList.add("on");
+    picked = btn.dataset.v;
+  });
+
+  function pay() {
+    document.getElementById("stage").style.display = "none";
+    document.getElementById("doneAmount").textContent = "已缴 " + picked + " 元";
+    document.getElementById("doneBox").classList.add("show");
+    window.scrollTo(0, 0);
+  }
+</script>
+</body>
+</html>

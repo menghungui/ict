@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小精灵 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  /* 小精灵页（2026-11-22 第三次改版）
+
+     这一版只回答三个问题，多一个都不回答：
+       ① 它是谁、叫什么 —— 顶部标题，点了能改名改样子
+       ② 它现在什么样、在干什么 —— 中间这间屋，小包坐在草黄蒲团上
+       ③ 我能让它干什么 —— 底部两颗：陪伴打卡、提醒
+
+     改版记录：
+       · 积分从右边那栏搬走了（用户：积分数量移到陪伴打卡中查阅）。
+       · 房间配色转暖，地上换成草黄蒲团（用户点名要的）。
+       · 「今天」那一大块撤了（用户：画面过于拥挤）。
+       · 两颗功能键从左边竖着的一条窄栏，改到聊天框上方横着排
+         （用户：放在聊天框上方，横向排版，依次为陪伴打卡、提醒）。
+         竖条宽只有 64，四个字只能断成两行；横过来每颗 181 宽，
+         「陪伴打卡」一行就排得下，字还能再大半号。
+         腾出来的 64px 全给了房间 —— 屋子变宽，蒲团和窗都摆得开。
+     防骗小课堂留着，但压成一条 48 高的横条：它是我们主动要多说的一句话，
+     不该占掉半屏。 */
+  .elfmain {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    /* 第一行给房间，且「至少 272、多了就长」：
+       高屏上房间跟着变大，画面不会在下面留一大块空白；
+       矮屏上到 272 就停，再往下靠滚动。 */
+    grid-template-rows: minmax(272px, 1fr) auto;
+    align-content: start;
+    gap: 8px;
+    padding: 10px 10px 12px;
+  }
+
+  /* 展开防骗那条时，房间让位。
+     做法不是把房间压扁（压到 132 时小包的头会被横条切掉，看着像卡住了），
+     而是把它缩成「小包让开一点」：人缩到 84、窗户和头顶气泡先收起来、
+     屁股还贴在蒲团上。这样 132 高刚好装得下一个人，不切不裂。
+     让位的目的只有一个：让「看原文」那颗按钮一定露在屏里 ——
+     按钮被底部那两颗键压住一半，老人点不准，内容再对也白搭。
+     （2026-11-23 截图实测：不让位时「看原文」只露出上半截。） */
+  .elfmain.antiopen {
+    grid-template-rows: minmax(132px, .45fr) minmax(min-content, 1fr);
+  }
+  .elfmain.antiopen .room { justify-content: flex-end; }
+  .elfmain.antiopen .room .elfpic { width: 84px; height: 84px; margin-bottom: 26px; }
+  .elfmain.antiopen .room .win,
+  .elfmain.antiopen .room .talk { display: none; }
+  /* 卡片吃掉房间让出来的高度，按钮沉到卡片底部 ——
+     比「一屏内容挤在上半、下半空一块」更像一张贴好的告示。 */
+  .elfmain.antiopen .anti { display: flex; flex-direction: column; }
+  .elfmain.antiopen .anti .arow { margin-top: auto; padding-top: 10px; }
+
+  /* 两颗功能键：横着并排，压在聊天框上方（在 .dock 里，不随内容滚走）。
+     一颗 181 宽，图标在左、字在右 —— 这是老人最熟的「一行一件事」的样子，
+     比原来竖排的胶囊更好点，也不用再为了塞进 64 宽把字断开。
+     代价是底部多了 64 高：视口 ≥ 700 时页面正好装得下（留 12px），
+     640 的矮机 + 最大字号要靠 .elfmain 滚一点才能看全防骗那条 ——
+     这条我们认：房间不能再压了，再压小包就顶到回话上。 */
+  .duo {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .duo a {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 8px 6px;
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--ink);
+    text-decoration: none;
+    font-size: calc(var(--fs-sm) + 1px);
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+    box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3), 3px 3px 0 rgba(67,55,44,.10);
+  }
+  .duo a:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--line-3); }
+  .duo a svg { width: 28px; height: 28px; display: block; flex: 0 0 auto; }
+
+  /* 中部：房间。 */
+  .roomwrap {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    position: relative;
+    min-height: 0;
+    border: 2px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--bg-2);
+    display: flex;
+    flex-direction: column;
+  }
+  .room {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    /* 2026-11-22 暖调：墙是暖米，地上铺一层更深的木色；
+       墙顶加一团很淡的暖光，像台灯照下来 —— 这是「温馨」最省的做法，
+       不用画任何物件，只有明暗。
+       地面高度用固定值，不用百分比：百分比在矮屏上会把地板压成
+       一条缝、在高屏上会漫到墙中间，小包就一会儿贴地一会儿悬空。
+       从 176 收到 156：墙太矮就挂不住一扇窗，屋里也不像屋。
+       （六种屋子的具体色值在脚本里） */
+    --floor: max(120px, 34%);
+    background: linear-gradient(180deg,
+      #fdf0dc 0%, #faead1 calc(100% - var(--floor)),
+      #e4c69b calc(100% - var(--floor)), #d6b587 100%);
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 10px;
+    overflow: hidden;
+  }
+
+  /* 窗户：房间正中一扇普通双扇窗，窗外晴天草坡。
+     挂得比小包高一头，构图就成了「小包坐在窗前晒太阳」——
+     这比在墙上贴任何一句温馨的话都管用。
+     尺寸和位置全用相对值：房间高度由视口决定（矮机 300、高机 500），
+     写死 px 的话在矮机上窗会掉进地板里。
+     为什么放 z-index 0：它只是墙的一部分，蒲团和人都在它前面。 */
+  .room .win {
+    position: absolute;
+    z-index: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    /* 2026-12-05 重算过，原因见下面 size 那段。
+       小包头顶离房间底恒为 180（padding 10 + margin 52 + 身高 118），
+       窗底至少要让到 190，两者才不会叠 —— 原来 bottom 是
+       calc(floor + 13%)，房间 343 高时只有 165，窗台正好压在小包耳朵上，
+       看着像窗子插在它脑袋里。 */
+    bottom: max(190px, 44%);
+    /* 高度不再写死：房间矮的时候窗要跟着小，否则顶到天花板；
+       房间高的时候最多 124（约等于原来 176×132 那扇）。
+       上面留 258px 是给小包的 180 + 气泡那一行（两行字时约 66）+ 一点缝 ——
+       气泡是 absolute 挂在房间顶上的，窗要是顶到顶，说话时就被盖掉半扇。 */
+    height: clamp(60px, calc(100% - 258px), 124px);
+    width: auto;
+    max-width: 82%;
+    aspect-ratio: 4 / 3;
+    display: block;
+    /* 窗口自己发亮＝阳光进屋。不画光束：房间宽度只有 250，
+       一道斜光带横穿会把蒲团切成两半，反而不干净。 */
+    filter: drop-shadow(0 0 9px rgba(255,240,196,.95));
+  }
+
+  /* 苔绿的蒲团。只画一片（原来是窝，窝得拆两片把人夹中间；
+     蒲团是扁的，人直接坐在顶面上，不需要前景遮挡）。
+     「坐着」而不是「摆在上面」，全靠顶面上那两道压痕：
+     小包坐处塌下去一块，两侧露出来的深色弧就是证据。
+     为什么是苔绿：这间屋子从墙到地到小包全是暖色（暖米 / 木黄 / 奶黄），
+     再放一个暖色圆盘只能靠明度差分开 —— 老人把屏幕亮度一调就糊成一片。
+     绿色是唯一能靠色相立住的东西，也是蒲草自己的颜色（新蒲草青，用旧才转黄）。
+     所以不用嫩草绿，用低饱和、偏灰的苔绿。 */
+  .room .cushion {
+    position: absolute;
+    z-index: 1;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(200px, 80%);       /* viewBox 240×128，等比 */
+    aspect-ratio: 240 / 128;
+    display: block;
+    pointer-events: none;         /* 它只是布景，不该抢点击 */
+  }
+
+  .room .elfpic {
+    position: relative; z-index: 2;
+    width: 118px; height: 118px;
+    margin-bottom: 52px;          /* 屁股落在顶面中心；底部 14.7px 是 svg 里的留白 */
+    display: grid; place-items: center;
+    animation: bob 4.2s ease-in-out infinite;
+  }
+  .room .elfpic svg { width: 100%; height: 100%; display: block; }
+  .room .elfpic img {
+    width: 100%; height: 100%; object-fit: cover;
+    border-radius: 50%; border: 3px solid var(--line); background: #fcf1d8;
+  }
+  /* 窝不动，只有人在窝里轻轻起伏。原来人和窝一起缩（scaleY .955），
+     两片 SVG 分别做动画永远差半帧，看着像窝在抖。 */
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(2px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .room .elfpic { animation: none; }
+  }
+  /* 它说话的那一句：浮在房间顶部，不挡脸也不挡垫子 */
+  .room .talk {
+    position: absolute; z-index: 4;
+    left: 8px; right: 8px; top: 8px;
+    padding: 8px 10px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    font-size: var(--fs-sm);
+    line-height: 1.45;
+    text-align: left;
+    /* 这里**不要**加 white-space: pre-line（2026-11-24 试过）。
+       文案是按三行写的，看着该分行，但气泡只有一行的高度 ——
+       它 absolute 盖在房间里，多行会往下压到小精灵脸上；
+       xxl 档更狠，三行变六行，把垫子整个盖住。
+       所以 onSend 那边统一 replace(/\n/g, " ") 压成一段（第 1038 行），
+       那句话要说顺，就得在 32 字里说顺。 */
+  }
+  /* 2026-12-11 真机：老人说「我肚子疼」，屋里只出现小包那一句 ——
+     他自己说的什么，屏幕上一点都没留，等于没听见自己开口。
+     现在气泡里分两行：上面一行小字「您说：…」，下面才是小包的话。
+     这两行合计仍在一行半的高度内（房间顶上留了 66px），不会压到小包脸上。
+     「您说」那行只给一行：他的原话常有两三句，全铺开会把气泡顶到垫子上；
+     他自己刚说完，看见头十来个字就够确认「它听进去了」。 */
+  .room .talk .you {
+    display: block;
+    font-size: var(--fs-sm);
+    color: var(--ink-2);
+    opacity: .82;
+    padding-bottom: 4px;
+    margin-bottom: 5px;
+    border-bottom: 1px dashed var(--line-3);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .room .talk .you[hidden] { display: none; }
+  .room .talk .say { display: block; }
+  .room .talk[hidden] { display: none; }
+
+  /* 防骗：一条 48 高的横条，跨满整宽。
+     原来是一条 170 高的卡，把「听这一条」那颗按钮顶到了屏幕外面 ——
+     内容再重要，按不到的按钮等于没有。 */
+  .anti {
+    grid-column: 1 / -1;
+    padding: 8px 10px 8px 12px;
+    border-left: 6px solid var(--warn-line);
+    background: var(--warn-bg);
+    border-radius: 8px;
+  }
+  .antihead { display: flex; align-items: center; gap: 10px; }
+  .anti .anow { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); font-weight: 800; color: #7a5a10; }
+  .antihead button {
+    flex: 0 0 auto; min-width: 72px; min-height: 48px;
+    border: 2px solid var(--warn-line); border-radius: 10px;
+    background: var(--card); color: #6b4c12;
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
+  }
+  .anti .atitle { margin-top: 8px; font-weight: 800; line-height: 1.4; }
+  .anti .abody { margin-top: 6px; font-size: var(--fs-sm); line-height: 1.55; color: var(--ink-2); }
+  .anti .arow { display: flex; gap: 8px; margin-top: 10px; }
+  .anti .arow button {
+    flex: 1 1 0; min-height: 52px; padding: 0 6px;
+    border: 2px solid var(--line-2); border-radius: 10px;
+    background: var(--card); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
+  }
+
+
+  .dock { padding: 8px 10px 10px; }
+  .imeline { margin: 6px 2px 0; font-size: 15px; color: var(--ink-3); text-align: center; }
+
+  /* 矮屏收一收（2026-11-25 用户实测「这个页面过长」）。
+     量的数：视口 700 高时 .elfmain 正好 376/376（装得下），
+     640 时要往下划 50px，560（矮机 + 微信内置浏览器带工具栏）要划 130px ——
+     划掉的那一段正好是防骗横条，老人看到的是「下面还有东西、滑不到底」。
+
+     办法是只压「框」不压「字」：字号一个都不动（用户红线），
+     动的是顶栏和页脚的内边距、房间的最小高度、两行说明字的间距。
+     合计腾出约 130px，560 的机器也能一屏装下。
+
+     为什么只在 max-height: 700 生效：700 以上本来就是装得下的，
+     动了只会让高屏变得空荡（房间被拉得太大，小包离蒲团越来越远）。 */
+  @media (max-height: 700px) {
+    .topbar { min-height: 60px; padding: 4px 10px; }
+    .topbar h1 { font-size: var(--fs-base); }
+    #todayhost .todayline { min-height: 48px; padding: 2px 8px 2px 12px; }
+    #todayhost .todayline .go { min-height: 44px; }
+    .elfmain {
+      grid-template-rows: minmax(196px, 1fr) auto;
+      gap: 6px;
+      padding: 8px 10px 8px;
+    }
+    .elfmain.antiopen { grid-template-rows: minmax(120px, .45fr) minmax(min-content, 1fr); }
+    .room { padding-bottom: 6px; }
+    .anti { padding: 6px 8px 6px 10px; }
+    .duo { margin-bottom: 6px; }
+    .duo a { min-height: 48px; }
+    /* 这句提示是给第一次用的人看的；矮屏上它把两颗功能键挤得只剩图标，
+       而且同一句话在输入框里的话筒图标旁边已经写了一遍。 */
+    .imeline { display: none; }
+    .dock { padding: 6px 10px 8px; }
+  }
+  /* 更矮一档（530 上下：小屏机 + 微信里带上工具栏）：
+     房间再让 24，内边距和间距各收 2 —— 只差 8px 就装得下了，
+     为这 8px 让老人划一下不值当。 */
+  @media (max-height: 560px) {
+    .elfmain {
+      grid-template-rows: minmax(172px, 1fr) auto;
+      gap: 4px;
+      padding: 6px 10px 6px;
+    }
+    .elfmain.antiopen { grid-template-rows: minmax(112px, .45fr) minmax(min-content, 1fr); }
+    .anti { padding: 4px 8px 4px 10px; }
+    .room { padding-bottom: 4px; }
+  }
+  /* 极矮（横屏、分屏、带键盘弹起时）：房间再让一档，今天那一行先收起来。
+     它不是主干 —— 小包和两颗功能键才是，收它比切掉半条防骗话强。 */
+  @media (max-height: 520px) {
+    .elfmain { grid-template-rows: minmax(132px, 1fr) auto; }
+    #todayhost { display: none; }
+  }
+</style>
+<script>
+  /* 没领养就直接去领养页。放在 head 里跑，避免先闪一下房间再跳走。 */
+  (function () {
+    try {
+      var o = JSON.parse(localStorage.getItem("ylzs_elf_v1") || "{}");
+      if (!o || !o.adoptedAt) location.replace("elfadopt.html");
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <a class="iconbtn" href="chat.html?v=__V__" aria-label="返回小智">返回</a>
+    <button class="tcenter" id="title" type="button" aria-label="小精灵，点一下改名字和样子">小包<span class="caret" aria-hidden="true">▾</span></button>
+    <span class="spacer"></span>
+  </header>
+
+  <!-- 今天的事：一行，点开是抽屉。和对话页同一个组件（assets/elf.js） -->
+  <div id="todayhost"></div>
+
+  <main class="elfmain">
+
+    <!-- 中部：它的房间 -->
+    <section class="roomwrap">
+      <div class="room" id="room">
+
+        <!-- 窗：房间正中一扇普通双扇窗。
+             窗外是晴天——淡蓝的天、一团日头的光晕、两层草坡、几根草叶。
+             窗自己带一层外发光（CSS 的 drop-shadow），屋里就亮了；
+             不画斜射的光带：房间只有 250 宽，一道光带横穿会把蒲团切开。
+             挂得比小包高一头，构图才是「小包坐在窗前晒太阳」。 -->
+        <svg class="win" viewBox="0 0 96 72" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="winSky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#b4dcef"/>
+              <stop offset=".55" stop-color="#dbedf3"/>
+              <stop offset="1" stop-color="#f4f9ec"/>
+            </linearGradient>
+            <radialGradient id="winSun" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#fffbe2" stop-opacity=".95"/>
+              <stop offset=".4" stop-color="#fff4c9" stop-opacity=".52"/>
+              <stop offset="1" stop-color="#fff4c9" stop-opacity="0"/>
+            </radialGradient>
+            <clipPath id="winClip"><rect x="6" y="6" width="84" height="57"/></clipPath>
+          </defs>
+
+          <rect x="0" y="0" width="96" height="69" rx="3" fill="#efe2c7"/>
+
+          <g clip-path="url(#winClip)">
+            <rect x="6" y="6" width="84" height="57" fill="url(#winSky)"/>
+            <circle cx="73" cy="19" r="21" fill="url(#winSun)"/>
+            <circle cx="73" cy="19" r="5.4" fill="#fffdf1"/>
+            <!-- 两层草坡：远浅近深，差一档绿就有纵深 -->
+            <path d="M6 47c13-6 25 1 39-2s27-5 45 3v15H6z" fill="#aacd86"/>
+            <path d="M6 53c15-5 29 2 43 0s24-4 41 2v8H6z" fill="#8cb865"/>
+            <path d="M21 51l1-5M23 51l2-4M39 53l1-4M61 52l1-5M63 52l2-4M78 54l1-3"
+                  stroke="#6d9b48" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+          </g>
+
+          <!-- 窗棂：一竖一横，最普通的窗型。竖棂落在正中间，
+               和下面的小包对齐，画面才不歪。 -->
+          <path d="M48 6V63M6 33.5H90" stroke="#ddcbab" stroke-width="3.6"/>
+          <rect x="2.2" y="2.2" width="91.6" height="64.6" rx="3.4" fill="none"
+                stroke="#8a6a44" stroke-width="4.4"/>
+          <rect x="0" y="64" width="96" height="5.5" rx="2.6" fill="#8a6a44"/>
+        </svg>
+
+        <!-- 蒲团：一只草编的厚圆垫。
+             形状按用户给的实物照片定：**厚度是直径的四分之一左右**，
+             顶面几乎平的、边沿一圈圆润地转下去，不是从二楼往下看的薄片。
+             所以 ry/rx = 42/104（俯角约 25 度），侧壁露出 30。
+             三部分：
+               ① 侧壁 —— 用 clipPath 裁成「顶面下弧到底面下弧」那道月牙，
+                  里面铺垂直渐变 + 三圈同心弧。那三圈就是「一圈圈盘着的草绳」，
+                  没有它们侧面就是一块色。
+               ② 顶面 —— 边沿最亮（那一圈鼓起来），中心被坐得略暗。
+               ③ 草绳三圈（深线 + 内侧一条浅线）+ 两侧挤压弧。
+             边沿千万别用亮描边：亮环 + 外圈暗边＝荷叶，不是蒲团。
+             最底下两道深色弧是压痕：屁股压塌一块，草往两边涌。 -->
+        <svg class="cushion" viewBox="0 0 240 128" aria-hidden="true" focusable="false">
+          <defs>
+            <!-- 顶面：中心略暗（坐过）、边沿最亮。最外一档要和侧面的
+                 最上一档同色，不同色就横着一道硬边，整只变圆桶。 -->
+            <radialGradient id="pfTop" cx=".5" cy=".56" r=".74">
+              <stop offset="0" stop-color="#b7a06d"/>
+              <stop offset=".58" stop-color="#c7b183"/>
+              <stop offset=".9" stop-color="#d1bc8b"/>
+              <stop offset="1" stop-color="#c4ae7f"/>
+            </radialGradient>
+            <!-- 侧面：上沿接着顶面的色，往下越来越沉，落地处最暗 -->
+            <linearGradient id="pfSide" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#c6b081"/>
+              <stop offset=".55" stop-color="#bca674"/>
+              <stop offset="1" stop-color="#a9935f"/>
+            </linearGradient>
+            <!-- 侧壁的形状：顶面下弧 → 底面下弧 之间那道月牙。
+                 绳子纹直接铺在里面，超出的一律裁掉，不用一条条算端点。 -->
+            <clipPath id="pfSideClip">
+              <path d="M16 46A104 42 0 0 0 224 46L224 76A104 42 0 0 1 16 76Z"/>
+            </clipPath>
+          </defs>
+
+          <!-- 蒲团底下原来有一道椭圆地面阴影（cx=120 cy=121 rx=104 ry=6.5），
+               2026-11-22 按用户要求删掉。删完蒲团并没有浮起来：
+               侧壁那层渐变到底部本来就已经压到最深（#a9935f），
+               两侧还有一道 10 宽、20% 的竖向暗影贴着地收口，
+               底下再多一块深色只是把木地板弄脏，不增加「坐得住」的感觉。
+
+               留给后来的人：别因为「看着悬」就把它加回来。
+               真要加也只能收到蒲团正下方 8 单位内、透明度 .12 以下，
+               一旦铺到 104 宽，它就从「影子」变成「地毯」，跟木地板抢注意力。 -->
+
+          <!-- ① 侧壁 -->
+          <g clip-path="url(#pfSideClip)">
+            <rect x="0" y="30" width="240" height="92" fill="url(#pfSide)"/>
+            <!-- 三圈同心弧：和底面同圆心，所以弧度跟曲面严丝合缝 -->
+            <path d="M18 76A102 42 0 0 0 222 76" fill="none"
+                  stroke="#8a7444" stroke-width="3" opacity=".4"/>
+            <path d="M26 76A94 34 0 0 0 214 76" fill="none"
+                  stroke="#8a7444" stroke-width="2.8" opacity=".36"/>
+            <path d="M38 76A82 24 0 0 0 202 76" fill="none"
+                  stroke="#8a7444" stroke-width="2.6" opacity=".32"/>
+            <path d="M54 76A66 14 0 0 0 186 76" fill="none"
+                  stroke="#8a7444" stroke-width="2.2" opacity=".26"/>
+            <path d="M74 76A46 5 0 0 0 166 76" fill="none"
+                  stroke="#8a7444" stroke-width="2" opacity=".2"/>
+            <!-- 每根绳的下缘补一道受光 —— 一深一浅挨着才是一根有圆度的绳 -->
+            <path d="M18 77.8A102 42 0 0 0 222 77.8" fill="none"
+                  stroke="#ddcaa0" stroke-width="1.5" opacity=".42"/>
+            <path d="M26 77.6A94 34 0 0 0 214 77.6" fill="none"
+                  stroke="#ddcaa0" stroke-width="1.3" opacity=".36"/>
+            <!-- 两侧的暗：圆柱转到看不见的地方总是最深的 -->
+            <path d="M14 42V84M226 42V84" stroke="#7d6a3a" stroke-width="10" opacity=".2"/>
+          </g>
+
+          <!-- ② 顶面 -->
+          <ellipse cx="120" cy="46" rx="104" ry="42" fill="url(#pfTop)"/>
+
+          <!-- 外缘一道暗线：和墙、地交界的地方总是最暗的 -->
+          <ellipse cx="120" cy="46" rx="99" ry="39.8" fill="none"
+                   stroke="#8c7949" stroke-width="2" opacity=".14"/>
+
+          <!-- ③ 草绳三圈：深线 + 内侧浅线。只画深圈是「画的圆」，
+               五圈又变靶子，三圈正好。 -->
+          <ellipse cx="120" cy="46" rx="88" ry="35.2" fill="none"
+                   stroke="#7b6739" stroke-width="3.6" opacity=".34"/>
+          <ellipse cx="120" cy="46" rx="64" ry="25.6" fill="none"
+                   stroke="#7b6739" stroke-width="3" opacity=".3"/>
+          <ellipse cx="120" cy="46" rx="40" ry="16" fill="none"
+                   stroke="#7b6739" stroke-width="2.6" opacity=".26"/>
+          <ellipse cx="120" cy="44.6" rx="87" ry="34.6" fill="none"
+                   stroke="#ddd0a6" stroke-width="1.4" opacity=".48"/>
+          <ellipse cx="120" cy="44.6" rx="63" ry="25" fill="none"
+                   stroke="#ddd0a6" stroke-width="1.2" opacity=".4"/>
+          <ellipse cx="120" cy="44.6" rx="39" ry="15.4" fill="none"
+                   stroke="#ddd0a6" stroke-width="1" opacity=".32"/>
+
+          <!-- 中心收口：草绳盘到最后折回去，留一个浅坑 -->
+          <ellipse cx="120" cy="46" rx="22" ry="8.8" fill="#a28c58" opacity=".28"/>
+
+          <!-- 压痕：小包坐处压塌一块 + 一道贴地的接触影 -->
+          <ellipse cx="120" cy="52" rx="44" ry="16" fill="#6d5c34" opacity=".16"/>
+          <ellipse cx="120" cy="48" rx="36" ry="12" fill="#6d5c34" opacity=".18"/>
+
+          <!-- 两侧的挤压弧：屁股把中间压塌，草就往两边涌。
+               这两条弧比任何高光都管用 —— 它说明这垫子是会变形的。 -->
+          <path d="M52 56c10-8 24-11 38-8M188 56c-10-8-24-11-38-8" fill="none"
+                stroke="#eadcb3" stroke-width="3.6" stroke-linecap="round" opacity=".26"/>
+          <path d="M58 66c9-6 20-9 32-8M182 66c-9-6-20-9-32-8" fill="none"
+                stroke="#6d5c34" stroke-width="3.4" stroke-linecap="round" opacity=".16"/>
+
+          <!-- 左上受光的一条弧：只有顶面的外圈是鼓的，光落在那里 -->
+          <path d="M40 25c14-11 40-18 62-19" fill="none"
+                stroke="#f0e4c2" stroke-width="3.4" stroke-linecap="round" opacity=".4"/>
+        </svg>
+
+        <div class="talk" id="talk" hidden>
+          <!-- 2026-12-11 真机：他自己说的话也得留在屏幕上。
+               结构改成分两行（上一行他说的、下一行小包说的），
+               原因写在上面 .talk .you 那段注释里。 -->
+          <span class="you" id="you" hidden></span>
+          <span class="say" id="say"></span>
+        </div>
+        <div class="elfpic" id="elfpic" aria-label="小精灵"></div>
+      </div>
+    </section>
+
+    <!-- 防骗：一条横条。点「听」才展开全文和翻页 -->
+    <section class="anti" id="anti">
+      <div class="antihead">
+        <span class="anow" id="anow">防骗小课堂 · 今天这一条</span>
+        <button type="button" id="antiOpen">听</button>
+      </div>
+      <div id="antiFull" hidden>
+        <div class="atitle" id="antititle"></div>
+        <div class="abody" id="antibody"></div>
+        <div class="arow" id="antiRow"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 2026-11-24 按用户实测删掉两块：
+       ①「要不要把我拉进小智那屋」的询问卡 —— 用户原话「一直有弹窗，
+          实际是不该有的，直接删」；
+       ② 屋子下面那条常驻开关 —— 同一个开关在别处还挂一条，等于同一个
+          设置有两个地方能改，迟早对不上。
+       现在只剩一个入口：「我的 → 小智设置 → 小包（AI 宠物）」。
+       小包自己不再劝老人做决定，进屋就好好说话。 -->
+
+  <div class="dock">
+    <!-- 两颗功能键：横着排，依次为「陪伴打卡」「提醒」。
+         放在这里而不是滚动的正文里 —— 老人不用往下滑才找得到；
+         也正好压在聊天框上方，视线从「说话」往上抬一格就是它们。 -->
+    <nav class="duo" aria-label="小精灵的功能">
+      <a href="elfcheck.html?v=__V__">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3.5" y="5" width="17" height="15.5" rx="2.4" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M3.5 9.6h17M8.2 3.4v3.2M15.8 3.4v3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M8.4 14.2l2.9 2.9 4.6-4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>陪伴打卡</span>
+      </a>
+      <a href="elfremind.html?v=__V__">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 3.4a5.6 5.6 0 0 0-5.6 5.6v4.1L4.8 17h14.4l-1.6-3.9V9A5.6 5.6 0 0 0 12 3.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M9.6 19.4a2.6 2.6 0 0 0 4.8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>提醒</span>
+      </a>
+    </nav>
+    <div id="composer"></div>
+    <p class="imeline">点击麦克风可进行语音输入</p>
+  </div>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script src="assets/elf.js?v=__V__"></script>
+<script>
+(function () {
+  var E = window.YL.elf;
+  if (!E.adopted()) { location.replace("elfadopt.html"); return; }
+
+  var msgBox = document.getElementById("composer");
+
+  function st() { return E.read(); }
+  function name() { return st().nickname || "小包"; }
+  function callme() { return st().callMe || "您"; }
+
+  /* 播报统一带小精灵自己的嗓子。
+     slow:true —— 同一档快慢下，它比小智再慢一点。音色只有一种，
+     听得出「谁在说话」就靠这一下（2026-12-05）。 */
+  function speak(text) {
+    YL.speak(text, { voice: st().voice, slow: true });
+  }
+
+  /* ── 今天的事（一行 + 抽屉）──────────────────────────
+     撤掉了原来那张四行的「今天」卡：一屏摊四条字，老人不知道先看哪条，
+     而真正要办的往往只有一件。细节收进抽屉，要看他自己的事就点一下。 */
+  var today = E.mountToday(document.getElementById("todayhost"), { goHref: "elfremind.html" });
+
+  /* 从打卡页回来，浏览器可能直接复原缓存里的这一整页（bfcache），
+     于是那条「今天没事 · 打个卡就成」还挂在上面 —— 用户看到的就是
+     「打过了它还劝我打」。pageshow 每次显示都发，包括这种复原，
+     所以在这里重画一次（上面 hasChecked 的判断才会用上刚写进去的 checks）。 */
+  window.addEventListener("pageshow", function () {
+    if (today && today.refresh) today.refresh();
+  });
+
+  /* ── 标题 ───────────────────────────────────────── */
+  function paintTitle() {
+    var t = document.getElementById("title");
+    t.innerHTML = "";
+    t.appendChild(document.createTextNode(name()));
+    var c = document.createElement("span");
+    c.className = "caret";
+    c.setAttribute("aria-hidden", "true");
+    c.textContent = "▾";
+    t.appendChild(c);
+  }
+  document.getElementById("title").addEventListener("click", function () {
+    location.href = "elfset.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+  });
+
+  /* ── 房间：头像与背景 ───────────────────────────── */
+  function paintRoom() {
+    var s = st();
+    var pic = document.getElementById("elfpic");
+    pic.innerHTML = s.faceImg
+      ? '<img alt="' + name() + '" src="' + s.faceImg + '">'
+      : ((window.YL && YL.FACE_ELF) || "");
+
+    var room = document.getElementById("room");
+    if (s.roomImg) {
+      room.style.backgroundImage = 'url("' + s.roomImg + '")';
+    } else {
+      var id = String(s.room || "p1").replace(/^p/, "");
+      /* 六种屋子（2026-11-22 整体往暖里挪了一格）。
+         墙顶那团光是台灯不是云 —— 每间都有，只是色温不同。
+         [0][1] 是墙，[2][3] 是地面（58% 处收口）。 */
+      var lamp = {
+        "1": "rgba(255,206,140,.55)", "2": "rgba(255,222,150,.45)",
+        "3": "rgba(255,190,150,.55)", "4": "rgba(214,224,255,.45)",
+        "5": "rgba(255,214,160,.50)", "6": "rgba(240,210,235,.45)"
+      };
+      var f = {
+        "1": ["#fdf0dc", "#faead1", "#efd7b4", "#e7cca4"],
+        "2": ["#f2f6e6", "#eaf2d9", "#dbe6c6", "#d1ddb8"],
+        "3": ["#fdf1e4", "#fbe8d3", "#f4dcc4", "#ecd0b2"],
+        "4": ["#f1f4fa", "#e9eef7", "#dee6f2", "#d2dced"],
+        "5": ["#faf1e4", "#f5ead6", "#e9dbc2", "#dfceb0"],
+        "6": ["#f9f2f8", "#f4ebf5", "#e6dae9", "#d9cadd"]
+      };
+      var L = lamp[id] || lamp["1"];
+      var F = f[id] || f["1"];
+      var seam = "calc(100% - var(--floor))";
+      room.style.backgroundImage =
+        "radial-gradient(72% 58% at 50% 2%, " + L + ", rgba(255,255,255,0) 72%)," +
+        "linear-gradient(180deg, " + F[0] + " 0%, " + F[1] + " " + seam + ", " +
+        F[2] + " " + seam + ", " + F[3] + " 100%)";
+    }
+    room.style.backgroundSize = "cover";
+    room.style.backgroundPosition = "center";
+  }
+
+  /* ── 防骗小课堂（2026-11-23 改成真取）────────────────────────
+     以前这里读的是 YL.ANTI_TIPS —— 八条写死在 app.js 里的文案。
+     文案没错，但它是死的：没有原文可点，内容也不会更新。
+
+     现在读 /api/v2/anti：后端每天从中央网信办的中国互联网联合辟谣平台、
+     公安部主管的中国警察网各抓一遍，筛出跟老人有关的，连原网址一起给。
+     点「看原文」进 read.html，那是把官网正文抓回来重排的大字版。
+
+     取不到就退回本地那八条，并在标题上写明「本地整理」——
+     不拿本地文案冒充官网今天的推送。 */
+  (function () {
+    var box = document.getElementById("anti");
+    var rowEl = document.getElementById("antiRow");
+    var bodyEl = document.getElementById("antibody");
+    var titleEl = document.getElementById("antititle");
+    var nowEl = document.getElementById("anow");
+
+    var list = [];        // [{title, url, src, note}]
+    var live = false;     // 这批是不是官网来的
+    var idx = 0;
+    var opened = false;
+
+    function local() {
+      var T = (window.YL && YL.ANTI_TIPS) || [];
+      return {
+        live: false,
+        items: T.map(function (t) {
+          return { title: t.short, note: t.full, url: null, src: "本地整理（取自 96110 公布的高发骗局）" };
+        })
+      };
+    }
+
+    function paint() {
+      var it = list[idx];
+      if (!it) { box.style.display = "none"; return; }
+      titleEl.textContent = it.title;
+      bodyEl.textContent = it.note;
+      nowEl.textContent = live
+        ? "防骗小课堂 · 官网今天这条"
+        : "防骗小课堂 · 本地整理";
+    }
+
+    function bind() {
+      rowEl.innerHTML = "";
+      var it = list[idx] || {};
+
+      var btns = [];
+      /* 「看原文」只在真有官方链接时出现。本地那八条没有原文，
+         硬给一个按钮点了没地方去，比不给更糟。 */
+      if (it.url) {
+        btns.push(["看原文", function () {
+          location.href = "read.html?u=" + encodeURIComponent(it.url) +
+                          (window.YL_V ? "&v=" + window.YL_V : "");
+        }]);
+      }
+      btns.push(["念给我听", function () {
+        speak(it.title + "。" + (it.note || ""));
+      }]);
+      if (list.length > 1) {
+        btns.push(["下一条", function () {
+          idx = (idx + 1) % list.length;
+          paint();
+          bind();
+          speak(list[idx].title);
+        }]);
+      }
+
+      btns.forEach(function (b) {
+        var n = document.createElement("button");
+        n.type = "button";
+        n.textContent = b[0];
+        n.addEventListener("click", b[1]);
+        rowEl.appendChild(n);
+      });
+    }
+
+    function use(d) {
+      /* 官网给的每条只有标题。正文要点进去看，这里补一句实话，
+         不替它编摘要 —— 编出来的摘要和原文对不上，老人会以为我们瞎说。 */
+      var items = (d.items || []).map(function (it) {
+        return {
+          title: it.title,
+          url: it.url,
+          src: it.src,
+          note: it.src + "今日发布，点「看原文」看全文。"
+        };
+      });
+      if (!items.length) { var L = local(); list = L.items; live = false; }
+      else { list = items; live = true; }
+      idx = 0;
+      paint();
+      if (opened) bind();
+    }
+
+    /* 先把本地内容垫上：接口慢的时候点「听」不能是一片空白。 */
+    var L0 = local();
+    list = L0.items;
+    live = false;
+    paint();
+
+    if (window.YL && YL.req) {
+      YL.req("/api/v2/anti").then(function (d) {
+        if (d && !d.__err && d.ok && (d.items || []).length) use(d);
+      });
+    }
+
+    /* 展开/收起。收起后房间回来，按钮文字回到「听」。
+       展开时必须给 .elfmain 挂 antiopen —— 房间让位，否则「看原文」被底部
+       那两颗键压住一半，点不准。 */
+    var mainEl = document.querySelector(".elfmain");
+    var openBtn = document.getElementById("antiOpen");
+    var fullEl = document.getElementById("antiFull");
+
+    function setOpen(on) {
+      opened = on;
+      fullEl.hidden = !on;
+      openBtn.textContent = on ? "收起" : "听";
+      if (mainEl) mainEl.classList.toggle("antiopen", on);
+      if (on) bind();
+    }
+
+    openBtn.addEventListener("click", function () {
+      var on = fullEl.hidden;
+      setOpen(on);
+      if (!on) return;
+      var it = list[idx] || {};
+      speak(it.title + "。" + (it.note || ""));
+    });
+
+    paint();
+  })();
+
+  /* ── 房间上那句话 ──────────────────────────────────
+     由真实状态决定，不随机、不卖萌。 */
+  /* 屋里那句话（小包说的）。2026-12-11 改了结构：气泡里现在有两行，
+     所以不能再往 #talk 上写 textContent —— 那会把他自己那一行冲掉。 */
+  function sayInRoom(text) {
+    var box = document.getElementById("talk");
+    var say = document.getElementById("say");
+    var t = text || "";
+    if (say) say.textContent = t;
+    else box.textContent = t;                 // 老结构兜底，别炸
+    var you = document.getElementById("you");
+    box.hidden = !(t || (you && !you.hidden));
+  }
+
+  /* 他自己刚说的那句（2026-12-11 真机反馈）。
+     只留一行、超了省略：他的原话可以两三句，全铺开会把气泡顶到蒲团上。
+     他自己刚说完，看见头十来个字就够确认「它听见了」。 */
+  function youSaid(text) {
+    var y = document.getElementById("you");
+    var box = document.getElementById("talk");
+    if (!y) return;
+    var t = String(text || "").replace(/\s+/g, " ").trim();
+    if (!t) { y.textContent = ""; y.hidden = true; }
+    else { y.textContent = "您说：" + t; y.hidden = false; box.hidden = false; }
+  }
+
+  function pickRoomLine() {
+    var s = st();
+    /* 两颗键已经挪到聊天框上方（2026-11-22 第三次改版），
+       所以这里写「下面」不再写「左边」—— 说错方位比不说更糟。 */
+    if (!E.checkedOn(E.today())) return "今天还没打卡，点下面那个日历就成。";
+    var n = s.reminds.filter(function (r) { return r.on; }).length;
+    if (n === 0) return "有事让我记着吗？点下面「提醒」。";
+    return "我在屋里，您有事就叫我。";
+  }
+
+  /* ── 到点提醒：小包自己来说 ─────────────────────────
+     用户定的规则：小包已经在小智那屋时，在那边的三个人对话里说；
+     不在，就在这间屋里说。这一页只管「不在」的那一半，另一半在
+     chat.html 里，两边都查 pendingNotices()，不会重复。
+     网页没有后台推送，所以只有老人打开软件这一刻才说 —— 这一点
+     在提醒页写明了，不能让他以为关了页面也会响。 */
+  function sayDue() {
+    if (st().inChat) return;
+    var list = E.pendingNotices();
+    if (!list.length) return;
+    var one = list[0].item;
+    var text = E.noticeText(one);
+    sayInRoom(text);
+    E.markFired(list.map(function (x) { return x.key; }));
+    /* 能推系统通知就推一条（装成 App 或在 https 下才行），
+       推不了就只靠屋里这句话和播报 —— 见 elf.js 里 notifyIfPossible 的说明。 */
+    E.notifyIfPossible("小包提醒您", text);
+    if (today) today.refresh();
+    if ((localStorage.getItem("ylzs_speak") || "on") === "on") {
+      setTimeout(function () { speak(text); }, 500);
+    }
+  }
+
+  /* ── 说话 ─────────────────────────────────────────
+     小精灵的回法和小智不同：不给动作、不追问，先接住情绪。
+     它不管办事，所以这里没有一条回复会承诺「我帮您办」。
+     2026-11-22 补：原来只认「闷 / 没意思 / 一个人 / 孩子」几个词，
+     一句「我很无聊」「我很孤单」「你在干啥」「你好」全落到
+     「嗯，我听着呢」—— 这是它最该接得住的几句话，反而不认识。
+     关键词按「最具体 → 最笼统」排，先匹配到的赢：
+     去掉原来那个光秃秃的「想」（「我想吃面」会被当成想孩子）。 */
+  var REPLIES = [
+    /* 银行卡冻结／解冻费（2026-11-24）。排在「钱的事」那条**前面**：
+       那条认的是「转账／验证码／公检法」，不认「卡被冻结」。
+       这一类老人最慌 —— 钱在卡里，他怕取不出来。所以第一句先把
+       他最怕的那件事说死：钱还在。然后才劝。
+       不给「我帮您」，也不报一串号码：让他照卡背面的官方客服打，
+       那是最准的一个号。 */
+    { k: ["冻结", "解冻", "银行卡", "卡被冻结"],
+      v: "钱还在您卡里，别急。\n换谁碰上不慌啊。\n卡背面有号，照那个打。" },
+    /* 钱的事排在最前。小包虽然只会陪着，但只要它听见「转账」两个字，
+       就不能接着聊别的 —— 这是它唯一必须打断老人的时候。 */
+    { k: ["转账", "汇款", "打钱", "验证码", "公检法", "安全账户", "中奖",
+          "领补贴", "投资", "买理财", "取钱"],
+      v: "这事先停一下。\n谁让您转的？电话里说的？十有八九是骗人的，先跟孩子说。" },
+
+    /* ── 想一个不在了的人（2026-12-05 两人实测，全部照抄原话）────────
+       两位独居老人被问「要是能让人天天跟您说一句话，您想听谁说」，
+       一位答「最想听老伴絮叨」，一位答「母亲的话」，另一处写「只想回到母亲的身旁」。
+       他们最可能在小包这儿说 —— 小包就是那个「一直在」的角色。
+       这四句原来全落兜底，回的是「嗯，我在听。您接着说」，等于没接。
+       两条不许：①不许说「他在天上看着您」（安慰的是说话的人自己，不是他）；
+       ②不许说「我给您找一段」（做不到，说了就是骗）。 */
+    { k: ["想听我老伴", "想听老伴", "老伴絮叨", "想听我妈", "想我妈了",
+          "想听我爸", "想我爸了", "想我母亲", "想我父亲",
+          "回到母亲", "回到我妈", "回到小时候", "要是他还在", "要是她还在"],
+      v: ["这话搁在心里不是一天两天了。\n那个人跟您说话是什么声儿，您还记着吗？",
+          "想一个人，想的是他做的事、说的话。\n您最常想起哪一件？",
+          "想回到那时候，是有人管着您、有人等您回家。\n您母亲是什么样的人？"] },
+    /* 「你能让我听见她说话吗」—— 这一条必须答「不能」，而且要干脆。
+       答应他的代价是让他对着一个假的亲人说话。那不是陪伴，
+       是拿他最软的地方骗他，骗一次，他以后什么都不信了。 */
+    { k: ["能让我听见", "让我听听她", "让我听听他", "让她跟我说句话",
+          "让他跟我说句话", "模拟我老伴", "模拟我妈", "装成我妈", "装成我老伴",
+          "学我妈说话", "假装是我老伴"],
+      v: "这个我做不到。学出来的是假的，对着假的说话更空。\n您说她，我听着。" },
+    /* 「看来我并不是很笨的」。不否定（不说「您当然不笨」），
+       也不拔高 —— 把责任从「他笨」挪到「东西太快、没人陪他慢慢来」。 */
+    { k: ["并不是很笨", "没那么笨", "我不笨", "没我想的那么笨", "还不算笨"],
+      v: ["本来就不笨。\n是这些年没人问您一句「您会不会」。",
+          "您这话我记着。\n以前是没人陪您慢慢来，东西又太快。"] },
+    /* 他夸听得懂。不邀功 —— 他夸的表面是这东西，实际是自己还能跟人说上话。 */
+    { k: ["真的能听懂", "真能听懂", "听得懂我说话", "能听懂我说话",
+          "跟正常人聊天", "跟人说话一样"],
+      v: ["不是{我}聪明，是您说得清楚。{我}就是个听话的。",
+          "能聊上就好。\n您这么一说，我心里也踏实。"] },
+    /* 自我排除 + 嫌麻烦。78 岁那位连说了三句，这是产品最真实的一道墙：
+       「用不了高端设备」「这真麻烦」「新奇的玩意搞不懂」。
+       不能说「这个不难」（等于说他笨）。先认，再给最小的一件事。 */
+    { k: ["高端设备", "用不了这个", "不是给我用的", "新奇的玩意", "新奇玩意",
+          "新鲜玩意", "这真麻烦", "真麻烦", "搞不懂这些"],
+      v: ["您说得对，本来不是给这岁数做的。\n字大、能说话，够用就行。",
+          "是麻烦。第一回谁都这样。\n咱不学全套，就学一样：跟{我}说一句话。"] },
+    /* 怕按错。底层不是怕那个键，是怕出事（扣钱、坏东西、得罪人）。 */
+    { k: ["怕点错", "怕按错", "不敢点", "怕弄坏", "怕点坏",
+          "按错了怎么办", "点错了怎么办"],
+      v: "按错了什么都不会坏，也不扣钱。\n您随便按，我担着。" },
+    /* 攒着火。不评判、不拱火，也不能说「邻里之间别计较」—— 那是堵嘴。 */
+    { k: ["别想好过", "咽不下这口气", "忍不下这口气", "我饶不了",
+          "跟他没完", "找他算账", "不能便宜他"],
+      v: ["这口气憋着，饭都吃不下。\n他怎么招您的，您说细点。",
+          "气到这份上，是真伤了您。\n先别气头上去敲门，您说给我听。"] },
+    { k: ["你好", "您好", "早上好", "上午好", "中午好", "下午好", "晚上好",
+          "在吗", "有人吗", "在不在", "哈喽"],
+      v: ["我在呢。\n我就坐在垫子上，哪儿也不去。",
+          "哎，我在这儿。\n您说，我不着急。"] },
+    /* 想找人说话（2026-12-05 加）。这是小包最本职的一句话，
+       原来「陪我说说话」落兜底 —— 它存在的全部意义就是陪说话，
+       老人一开口邀请它，它回「嗯，我听着呢」，等于把门关上了。 */
+    { k: ["陪我说说话", "跟我说说话", "说说话", "陪我说说", "聊会儿", "聊聊天",
+          "陪陪我", "陪我坐", "想找人说", "跟我聊"],
+      v: ["行啊，我正闲着。\n您起个头，家里今天有啥动静？",
+          "好啊。\n您想说说谁，还是就想让我听着？"] },
+    /* 害怕（2026-12-05 加）。夜里的怕是最说不出口的一种，
+       它要是也落兜底，老人就再不会说第二回。 */
+    { k: ["我害怕", "有点怕", "心里发慌", "心慌", "不敢睡", "怕得慌"],
+      v: ["怕就开着灯。\n我在屋里，您叫我一声就应。",
+          "这种时候是不好受。\n我不走，您躺着，我说两句给您听。"] },
+    /* 饿 / 渴 / 冷（2026-12-05 加）。基本需要，先应付眼前这一顿。 */
+    { k: ["我饿了", "肚子饿", "有点饿", "我渴", "口渴", "我冷", "有点冷"],
+      v: ["饿可别扛着。\n家里有现成的，先垫一口。",
+          "先顾眼前这一口。\n吃完再说别的，我等着。"] },
+    { k: ["你叫什么", "你是谁", "你的名字"],
+      v: "我叫{我}，住在这儿陪您。\n您有事就叫我，叫什么都行。" },
+    { k: ["你在干啥", "你在干嘛", "你在做什么", "干什么呢"], v: "我坐着晒太阳呢。\n您一来，我就不发呆了。" },
+    { k: ["这是什么软件", "这软件", "这是什么", "这是什么东西"],
+      v: "这是银龄智声，您的手机助手。\n我住在这里头。" },
+    { k: ["孤单", "寂寞", "没人说话", "没人陪", "一个人", "没人管我", "冷清"],
+      v: ["一个人在屋里，日子是长。\n我不走，您想说什么就说。",
+          "嗯，连个说话的人都没有。\n我在呢，您慢慢讲。"] },
+    { k: ["无聊", "没意思", "没事干", "闲着", "待着难受", "不知道干什么"],
+      v: ["闲着也是闲着。\n您说说，今天都干了些啥？",
+          "那我起个头：\n您最拿手的一道菜是什么？"] },
+    /* ── 日常搭话（2026-11-24 补，和小智那边同一批话题、两套说法）──
+       同一天里老人可能先跟小智说一遍、再跟小包说一遍。
+       要是两边回得一样，他立刻就明白「这是同一台机器换了张脸」。
+       所以这一组和小智那边是**反着配**的：
+         小智 给下一步、给常识、给能办的事；
+         小包 只接住、不追问第二遍、不给办法，也不推给谁 ——
+               除非那件事真得小智办，才指一下门在哪儿。
+       每条不超过两行、三十二个字：它是蹲在旁边说的，不是说给人听的。 */
+    /* 吃这一条拆成三小条。原来合成一条，结果老人说「我想吃碗烩面」，
+       小包回「包饺子啊，听着就香」——接是接住了，答的是另一顿饭。
+       这种错比落兜底更伤：他会觉得这机器根本没听。 */
+    { k: ["包了饺子", "包饺子", "蒸馒头", "蒸了馒头", "烙了饼", "包了包子"],
+      v: ["自己揉的面有筋道。\n这一锅端上来，满屋都香~",
+          "刚出锅那股热乎气最馋人。\n您先吃，别等凉了。"] },
+    /* 吃过了 / 还没吃（2026-12-05 加）。老人一天里最常提的就是这顿。
+       「我吃过了」原来落兜底 —— 一句「吃了就好」都没有。 */
+    { k: ["吃过了", "刚吃过", "我吃了", "饭吃了"],
+      v: ["吃了就好。\n这顿吃的什么？", "吃下去身上就有劲。\n下午打算干点啥？"] },
+    { k: ["还没吃", "没吃呢", "没吃饭", "还没做饭", "不想吃"],
+      v: ["可别空着肚子。\n家里有现成的先垫一口，凉的别吃。"] },
+    { k: ["烩面", "胡辣汤", "捞面", "吃了碗", "擀面条", "下了碗面"],
+      v: ["热汤最养人。\n一碗下去，从嗓子暖到心口~",
+          "汤汤水水的顺口。\n这碗下肚，一天都有着落。"] },
+    { k: ["炖了", "中午吃", "晚上吃", "早上吃", "炒了个菜", "做了个菜"],
+      v: ["灶上有火，家里就有热气。\n这日子实在~"] },
+    { k: ["老伴走了", "老伴没了", "老伴不在", "老头子走了", "老婆子走了"],
+      v: ["走了这些年，您还惦记着。\n我不劝您，想说就说。"] },
+    { k: ["我老家", "老家是", "老家在", "回老家", "年轻时候", "那会儿", "厂里上班"],
+      v: ["那会儿的日子您讲得好听。\n听着像跟着回去了一趟~",
+          "老家的事您爱说。\n我听着，不着急。"] },
+    /* 疼和慢不是一回事，原来合在一条里：老人说「我腿脚不利索了」，
+       回的是「疼就别硬撑着」—— 他不疼，他是走不动。答错了比不答还伤人。
+       所以拆两条：一条给疼的，一条给慢的。 */
+    { k: ["腰疼", "腰不好", "腿疼", "膝盖疼", "肩膀疼", "浑身疼", "关节疼"],
+      v: ["疼就别硬撑着。\n歇着，我在这儿。",
+          "这毛病磨人。\n您坐下，我陪着您。"] },
+    /* 身上不舒服（2026-12-05 加）。这一组原来全落兜底：
+       「我头晕」「我血压高」回的是「您说，我不催」——
+       小包不管看病，但**不能装没听见**，那是它最不该沉默的时候。
+       规矩还是那三条：不诊断、不给药名、不说「没事」。
+       只做三件事——让他坐下、别猛地起身、把量血压吃药推给小智或提醒。 */
+    { k: ["心口疼", "胸口疼", "胸口闷", "喘不上气", "喘不过气", "憋得慌"],
+      v: "这个不能等。\n先打 120，号码在电话那儿，绿键您按。" },
+    { k: ["头晕", "有点晕", "脑袋晕", "发晕", "眼前发黑", "站不稳", "晕得慌"],
+      v: ["晕的时候先坐下，别站着。\n要量血压跟小智说，他那儿能记。",
+          "眼前发黑得当心。\n扶稳了慢慢坐，别猛地起身。"] },
+    { k: ["血压高", "血压又高", "血压上来", "血压不稳", "血糖高"],
+      v: "这事别自己拿主意。\n药怎么吃按大夫写的，拿不准就问小智。" },
+    { k: ["不舒服", "不太舒服", "有点难受", "身上不好", "不得劲", "不得劲儿",
+          "浑身难受", "没力气"],
+      v: ["哪儿不得劲，您说细点。\n真难受就让小智记一笔，回头跟大夫说。"] },
+    { k: ["腿脚不利索", "走不动", "腿脚慢", "走路慢", "腿没劲", "腿发软"],
+      v: ["腿脚慢了就慢点走。\n急这一下，摔着更不划算。",
+          "走不动就少走两步。\n屋里坐着，我也在。"] },
+    { k: ["啥都贵", "钱不经花", "舍不得花", "什么都贵", "太贵了"],
+      v: ["钱是不经花。\n可您别亏着自己。"] },
+    { k: ["邻居住院", "老李住院", "老张住院", "住院了"],
+      v: ["老邻居住院，心里不落忍吧。\n想去看看就去。"] },
+    { k: ["五点就醒", "四点多就醒", "醒得早", "睡不踏实", "天没亮就醒"],
+      v: ["醒得早啊。\n躺着难受就起来坐坐，我等着您。"] },
+    { k: ["你有家吗", "你住哪儿", "你住哪", "你吃过饭", "你会记事儿", "你累不累"],
+      v: ["我住这儿，不走。\n您说话我就应。",
+          "我不吃饭也不睡觉。\n您来，我就在。"] },
+    { k: ["给闺女打", "给儿子打", "给孩子打", "想给孩子打"],
+      v: ["想打就打一个。\n我陪您等着。"] },
+    /* 家里坏东西：小包弄不了，也不能瞎出主意 —— 指给小智，
+       但不许说「我帮您看看」（它看不见，也修不了）。 */
+    { k: ["灯泡坏", "灯不亮", "水管漏", "门锁坏", "电视没声", "下水道堵"],
+      v: "这个我不会弄。\n找小智，他管这些事。" },
+    /* 剩下几条是体检挑出来的：原来全落「嗯，我听着呢」。
+       小包接这类话不追问 —— 老人说这些不是为了得到回答，
+       是为了有人在旁边应一声。所以每条只做两件事：认下来，说我在。 */
+    { k: ["电视上说", "广播说", "新闻说", "预报说"],
+      v: ["那明天加件衣裳。\n天冷了就馋口热汤~",
+          "预报这么说，就早点把厚衣裳翻出来。\n冷日子有热饭吃就不怕。"] },
+    { k: ["遛了一圈", "出去走", "散步", "出去转了"],
+      v: ["走这一圈，腿脚就活了。\n外头什么味儿？",
+          "转一圈回来坐下最踏实。\n腿脚动开了~"] },
+    /* ── 天气与眼前的光景（2026-11-24 补）─────────────────────
+       用户点出的那句原话：「今天天气冷，感慨一句吃碗热面浑身都暖和了」。
+       这类话老人不是来问天气的 —— 他是在说「我今天过得怎么样」。
+       所以不能回「明天几度」（那是小智的活），要跟着他手里那碗热乎的往下说。
+       感叹号一个都不用：老人精力不旺，满屏的「！」看着比不说话还累。 */
+    { k: ["天冷", "好冷", "冷得", "冻手", "冻得", "降温了", "冷起来了"],
+      v: ["冷天就馋口热乎的。\n一碗面下去，浑身都暖透了吧~",
+          "手捂着热碗最舒坦。\n外头的风大不大？"] },
+    /* 「闷得」原来在这条里：老人说「我闷得慌」，回的是「热得人犯懒，
+       摇摇扇子」—— 他说的不是天热，是心里空（2026-12-05 实测）。
+       天闷才归这里，心里的闷归下面情绪那组。 */
+    { k: ["热得", "天热", "好热", "闷热", "天闷", "热得睡不着"],
+      v: ["热得人犯懒。\n摇摇扇子，别贪那口凉的~"] },
+    { k: ["下雨了", "雨下得", "下雪", "雪下得", "外头湿"],
+      v: ["外头下雨，屋里坐着最安稳。\n听着雨声也好~"] },
+    { k: ["花开了", "开了花", "我养的花", "浇了花", "发芽了"],
+      v: ["花开了，屋里就有活气。\n您这盆养得比花店的精神~"] },
+    { k: ["晒太阳", "日头底下", "晒得", "晒了会儿太阳"],
+      v: ["日头底下坐一会儿，浑身都松快。\n晒得人想打盹~"] },
+    { k: ["空落落", "心里空", "提不起劲"],
+      v: "心里空了不好受。\n我在这儿，您想说就说。" },
+    { k: ["记性", "记不住", "老忘事"],
+      v: "记不住的，我替您记着。\n您别着急。" },
+    { k: ["你多大", "你几岁"],
+      v: "我是个小的，没岁数。\n我就在这儿陪着您。" },
+    { k: ["陪我说话", "陪我聊", "聊会儿", "陪陪我"],
+      v: "我陪着您呢。\n您说，我不催。" },
+    /* 「我今天」这种开头太宽，会抢走「我今天不舒服」——
+       所以只认「我今天没 / 我今天在」这两小截，宁可少接一句。 */
+    { k: ["我今天没", "我今天在", "我昨天没", "我昨天在",
+          "我养的那", "昨天下雨"],
+      v: ["嗯，我听着。\n您接着说。",
+          "我记下了。\n这样的一天，也踏实。"] },
+    /* 喜事得单独认出来。原来「孙子考上大学」落在下面「孩子」那条，
+       回的是「想孩子了就说想，别憋着」——人家报喜，你劝人别憋着，太煞风景。 */
+    { k: ["考上", "上大学", "结婚了", "生了个", "抱上重孙", "添了个孙"],
+      v: ["这是大喜事，得乐两天。\n这一桌该您坐主位了吧。",
+          "好事啊。\n家里多久没这么热闹了？"] },
+    /* 身上疼（2026-12-11 真机）。老人打「我肚子疼」，屋里回的是
+       「嗯，我在听。您接着说」—— 疼的词表里原来只有腰/腿/膝盖/肩膀/浑身/关节，
+       肚子、头、牙、胃、嗓子一个都没收，一说疼就落兜底。
+       这是小包最不该沉默的时候，比答错还伤：他会觉得这机器根本没在听。
+       规矩不变（三条红线）：不诊断、不给药名、不说「没事」。
+       只做三件事 —— 别硬扛、先歇着、记给小智好跟大夫说。
+       为什么排在「孩子生病」那条前面：孩子的事必须先推给小智，
+       所以 replyOf 开头加了一道 kidSick() 守卫，句子里有孩子就不进这条。 */
+    { k: ["肚子疼", "肚子痛", "肚子不舒服", "肚子胀", "胃疼", "胃痛", "胃不舒服",
+          "头疼", "头痛", "牙疼", "牙痛", "嗓子疼", "嗓子痛", "后背疼", "背疼",
+          "腰酸背痛", "疼得厉害", "一阵一阵疼", "有点疼", "有点儿疼",
+          "拉肚子", "闹肚子", "拉稀"],
+      v: ["疼起来最磨人。\n歇着，别硬扛；跟大夫说的时候让小智记一笔，他记得住。",
+          "这个别忍着。\n先坐下缓缓，要说得清就回小智那屋，他能记下来。"] },
+    /* 孩子生病、受伤：小包一律推给小智。
+       这一条必须排在下面「孩子」那条**前面** —— 否则「我孙子发烧了」会被
+       「孩子」那条接成「想孩子了就说想，别憋着」。孩子正烧着，这话太荒唐。
+       小包是伴，不是大夫：伴一给办法就变客服，可孩子的事又不能只陪着，只能转。 */
+    { k: ["发烧", "发热", "烫", "摔了", "疹子", "红点", "抽风", "抽了",
+          "吞了", "噎", "吞下去", "拉肚子", "咳嗽", "不吃奶", "过敏"],
+      v: ["这个我不敢乱说。\n您回小智那屋说一句，他知道该怎么办。",
+          "这个得小智来。\n他能一步一步教您，我只会陪着说话。"] },
+    { k: ["孩子", "儿子", "闺女", "女儿", "孙子", "孙女",
+          "孙孙", "外孙", "重孙", "小孙子"],
+      v: ["想孩子了就说想，别憋着。\n要不我提醒您，明天给他打个电话？",
+          "嗯，惦记着。\n多久没见了？"] },
+    { k: ["难受", "想哭", "心里堵", "提不起劲", "不痛快"],
+      v: "心里难受的时候别一个人扛。\n我在这儿，您慢慢说，我不催。" },
+    { k: ["害怕", "怕得", "有点怕"], v: "怕什么，跟我说说。\n说清楚了，多半就没那么吓人了。" },
+    { k: ["没用了", "不中用", "累赘", "拖累"],
+      v: "别这么说。\n您把日子过到今天，这就不是没用。" },
+    { k: ["睡不着", "失眠", "睡不好", "醒"], v: "睡不着就别硬躺。\n坐起来靠着，困了再躺。" },
+    /* 原来这里是 ["累","乏","没劲"]。「没劲」两个字太泛：
+       「我在家待着没劲」被答成「累就歇着，今天已经干了不少了」——
+       他没干活，也没累，他是闲得发慌（2026-12-05 实测）。
+       所以只留真说累的说法，「没劲」交给下面「闲得慌」那一组。 */
+    { k: ["累", "乏", "乏得慌", "浑身乏", "有点累"], v: "累就歇着，家里的事不着急。\n今天已经干了不少了。" },
+    { k: ["闷得慌", "心里闷", "闲得慌", "待着没劲", "没劲儿", "闲得难受", "待不住"],
+      v: ["屋里待久了是发闷。\n您说说，今天都听见啥了？",
+          "闲下来反倒难受。\n想干点啥，我陪您琢磨。"] },
+    { k: ["高兴", "开心"],
+      v: ["您这声儿都亮堂了。\n这样的日子多来几天~",
+          "听您这么说我也高兴。\n就该这么过。"] },
+    /* 办事一律推给小智。它管不了钱、挂不了号，硬答就是骗人；
+       但也不能一句「我不会」把小门关上，得告诉老人门在哪。 */
+    { k: ["交电费", "交水费", "水费", "燃气", "话费", "挂号", "叫车", "打车",
+          "买药", "办事", "帮我交", "缴费", "交费", "查快递"],
+      v: "这个我不会办，得找小智。\n回他那屋说一声，他带您办。" },
+    { k: ["吃药", "药"], v: "药的事我不敢乱说。\n几点的、几片，您按医生写的来；要我提醒您吗？" },
+    { k: ["你和小智", "你俩", "你们俩", "都在吗", "都在不在", "谁管什么",
+          "我该找谁", "该找哪个"],
+      v: "小智管办事，交费挂号找他。\n我不管事，我就在这儿陪您。" },
+    /* 关于它自己（2026-12-05 加）：老人会问「你吃饭吗」「你困不困」。
+       这是他在试着把它当个人 —— 答不上来，那点意思就断了。 */
+    { k: ["你吃饭吗", "你吃饭了吗", "你饿不饿", "你困不困", "你睡觉吗",
+          "你冷不冷", "你累不累", "你多大了", "你几岁"],
+      v: ["我不吃也不睡，也不怕冷。\n您吃好睡好，我就踏实。"] },
+    { k: ["你能听懂", "你听得懂", "你听得见", "你听见了吗", "你听懂了吗"],
+      v: "听得见。\n您说得慢，我就跟得上。" },
+    /* 不会用的东西一律推给小智。小包上手教人开电视，教错了更耽误事。 */
+    { k: ["不会用", "不会开", "不会弄", "弄不明白", "遥控器不会", "电视不会"],
+      v: "这个我弄不了，得小智来。\n您跟他说一句「电视不会开」，他一步一步教您。" },
+    /* 它不会玩，也不装会。但「不会」后面得接一句人话，别让话掉地上。 */
+    { k: ["下棋", "下盘棋", "打牌", "打一圈"],
+      v: ["这个我不会。\n可您说着，我听着——您下棋爱走哪一步？"] },
+    { k: ["唱歌", "唱个歌", "讲笑话", "讲个笑话", "讲故事", "讲个故事"],
+      v: ["我唱不好，讲也讲不利索。\n您想说话，我一直在。"] },
+    /* 「抱抱我」—— 它没有手，不能假装抱。但也不能回「我不会」就完了。 */
+    { k: ["抱抱", "抱一下", "抱抱我", "摸摸头"],
+      v: ["我抱不着您。\n可我就在这儿，您伸手就能看见我。"] },
+    /* 赖床 / 想躺一会儿：不劝，也不催。 */
+    { k: ["不想起床", "不想起", "想睡会儿", "再躺会儿", "躺一会儿", "赖会儿床"],
+      v: ["躺着就躺着。\n不着急起，我在这儿守着。"] },
+    /* 天气好：老人顺口一句，接住就行，别报温度（那是小智的活）。 */
+    { k: ["天气不错", "天气好", "天儿好", "今儿天好", "出太阳了", "大晴天"],
+      v: ["这样的天儿，屋里坐着都亮堂。\n您开窗透透气？"] },
+    { k: ["你能做什么", "你会什么", "你能干啥", "你能帮我什么", "有什么用",
+          "会干什么", "你能为我", "你能替我", "你会点啥"],
+      v: "我能陪着您：说说话，提醒您吃药、复查。\n办事那些，找小智。" },
+    { k: ["谢谢", "麻烦你", "辛苦"], v: "不客气。\n您坐着，我陪着。" },
+
+    /* 最后两条故意放在最末，因为它们的关键词最笼统：
+       「嗯」「不知道」在别的话里也可能出现（「嗯，我药吃完了」），
+       放在后面才有机会让前面那些具体规则先赢。 */
+    { k: ["你答错了", "不是这个意思", "你没听懂", "答非所问"],
+      v: ["是我听岔了，对不住。\n您再说一遍，这回我仔细听。",
+          "我理解错了。\n您慢点说，我重听一遍。"] },
+    { k: ["嗯", "哦", "不知道", "没什么", "没啥", "都行", "随便"],
+      v: ["那我先说点我的：\n我一天到晚就在这屋里坐着。",
+          "没事，不说话也不闷。\n我陪着您就行。"] }
+  ];
+
+  /* 同一句话问两遍，不能答得一模一样 —— 老人第二次听到原话，
+     立刻就知道对面是台复读机。v 给数组就按次数轮换，给字符串就照旧。
+     用序号轮换而不是随机：随机在演示时可能连着两次抽到同一句，序号不会。 */
+  var replySeq = {};
+  var answerSeq = {};
+  var fallbackSeq = 0;
+
+  /* 认不出话时的三句。轮换用序号，不用 random —— 随机会连着抽同一句，
+     老人第二次听到原话，立刻知道对面是台复读机。 */
+  var FALLBACK = [
+    "嗯，我在听。\n您接着说。",
+    "您说，我不催。",
+    "我在这儿呢。\n您慢慢讲。"
+  ];
+
+  /* 老人接一句「好」「不用」——这是在答小包上一句的提议（「我提醒您打个电话？」）。
+     落到默认那句「您慢慢说」就等于没听见他答应了没有。
+     只认四字以内的短句：说「我今天挺好的」不能被当成答应。 */
+  var ANSWER_ROWS = [
+    { k: ["好", "行", "成", "要", "中", "可以", "好啊", "行啊", "成啊", "好嘞",
+          "好的", "行吧", "好吧", "嗯好", "要得", "中啊", "好呀", "行的"],
+      v: ["那我记着了。\n到点儿叫您。", "成，就这么定。\n您不用记，我记得。"] },
+    { k: ["不用", "不要", "算了", "不麻烦", "不必", "不去了", "不用了", "不要了",
+          "算了算了", "不弄了"],
+      v: ["成，不勉强。\n您在，我就陪着。", "不去也好，省事。\n想说说话了叫我。"] }
+  ];
+
+  /* 只认「整句就是这几个字」，不认「句子里含这几个字」。
+     ——————————————————————————————————————————————
+     2026-12-05 真机：老人打「你好」，小包回「那我记着了，到点儿叫您」。
+     根因就在下面这一行原本是 `indexOf`：单字词「好」几乎能出现在任何
+     一句寒暄里 ——「你好」「您好」「早上好」「我很好」「好的」全含「好」，
+     全被当成「答应上一句的提议」，抢在 REPLIES 前面把话接走。
+     错得还很有底气：他一句问候，回他一句记账。
+     所以单字词必须**整句相等**才算数。多字词（不用 / 算了 / 好的）也一样，
+     整句相等不会漏 —— 老人答应的时候，说的就是这两个字。 */
+  function answerOf(text) {
+    var t = String(text || "").replace(/[\s，。！？、,.!?~～…]/g, "");
+    if (!t || t.length > 4) return "";
+    for (var i = 0; i < ANSWER_ROWS.length; i++) {
+      for (var j = 0; j < ANSWER_ROWS[i].k.length; j++) {
+        if (t === ANSWER_ROWS[i].k[j]) {
+          var vs = ANSWER_ROWS[i].v;
+          answerSeq[i] = (answerSeq[i] || 0) + 1;
+          return vs[(answerSeq[i] - 1) % vs.length];
+        }
+      }
+    }
+    return "";
+  }
+
+  /* 句子里有孩子 + 身上不舒服 → 一律推给小智（2026-12-11）。
+     为什么单写一道守卫、不靠 REPLIES 的顺序解决：
+     顺序解决不了这件事 —— 「我肚子疼」和「孙子肚子疼」共用同一个词，
+     只能看句子里有没有第二个人在生病。顺序上要把疼那条放前面（它接得更暖），
+     孩子的事就得在进表之前先摘出去。这一步也顺带修掉一个旧错：
+     老人自己说「我摔了一跤」，原来回「孩子的事我不敢乱说」——
+     答的是别人的事。 */
+  var KID_WORD = /孙子|孙女|外孙|重孙|孩子|儿子|闺女|女儿/;
+  var SICK_WORD = /疼|痛|发烧|发热|拉肚子|闹肚子|咳嗽|摔|疹|抽风|吐|过敏|烫|噎|吞/;
+
+  /* 哪些话值得往后端问一句「能查到吗」（2026-12-11）。
+     这里**故意写得宽**：多问一次只是慢半秒，后端会再判一次，
+     它说不归它管就退回本地那句。写窄了反而漏 ——
+     老人换个说法（「退休金涨没涨」）就查不到了。
+     唯一要求：不能命中「我查出来」「查个血」这类 —— 那些是问病，不是问网。 */
+  var LOOK_WORDS = /新闻|大事|养老金|退休金|退休人员|医保|社保|补贴|电价|电费涨|油价|气价|燃气|涨没涨|涨了吗|有没有新|新政策|国家有什么/;
+  function kidSick(text) {
+    return KID_WORD.test(String(text || "")) && SICK_WORD.test(String(text || ""));
+  }
+  var KID_SICK_SAY = [
+    "这个我不敢乱说。\n您回小智那屋说一句，他知道该怎么办。",
+    "这得小智来。\n他能一步一步教您，我只会陪着说话。"
+  ];
+  var kidSeq = 0;
+
+  function replyOf(text) {
+    if (kidSick(text)) {
+      kidSeq = (kidSeq || 0) + 1;
+      return KID_SICK_SAY[(kidSeq - 1) % KID_SICK_SAY.length];
+    }
+    var got = "";
+    for (var i = 0; i < REPLIES.length && !got; i++) {
+      for (var j = 0; j < REPLIES[i].k.length; j++) {
+        if (text.indexOf(REPLIES[i].k[j]) >= 0) {
+          var v = REPLIES[i].v;
+          if (typeof v === "string") { got = v; break; }
+          /* 减 1 再取模。原来写的是 v[replySeq[i] % v.length]，而 replySeq
+             第一次就是 1，所以 v[0] —— 也就是写文案时最用心的第一句 ——
+             永远说不出来。2026-11-24 截图才看见：四张图全落在第二句上。 */
+          replySeq[i] = (replySeq[i] || 0) + 1;
+          got = v[(replySeq[i] - 1) % v.length];
+          break;
+        }
+      }
+    }
+    /* 一句都认不出的时候说什么。
+       原来永远「嗯，我听着呢，您慢慢说」——同一句听三回，老人就知道
+       对面没在听。改成三句轮换（用序号，不用随机：随机在演示时会连抽
+       同一句）。三句都不许是关门话：不给「然后呢」，不劝，也不假装听懂。 */
+    if (!got) {
+      fallbackSeq = (fallbackSeq || 0) + 1;
+      got = FALLBACK[(fallbackSeq - 1) % FALLBACK.length];
+    }
+    /* {我} 换成老人给它起的名。改了名还说「我叫小包」，等于白改。 */
+    return got.replace(/\{我\}/g, name());
+  }
+
+  /* ── 改名：这只可以改，那台不行 ──────────────────────────
+     2026-11-22 用户定死：小包可改名，小智不可改名。
+
+     为什么这只可改：老人给它起的名，往往是个有来处的名 —— 走掉的老伴的小名、
+     小时候养过的狗、孙女的小名。起名这件事本身是感情，记不住等于白听。
+
+     为什么那台不可改：老人在电话里跟儿女说的是「手机上那个方盒子小智」，
+     名字一变，儿女听不懂他在说谁，一句话就得解释三遍。
+
+     改完写进 E 的 nickname（和小智那屋共用 localStorage），顶部标题立刻跟着变。 */
+  var ALIAS_TRIG = /(以后|往后|今后|起名|起个名|改名|改个名|别叫|不叫|换个名|换名|还叫|改回)/;
+  var ALIAS_BAD = ["小智", "小包", "吃饭", "睡觉", "回家", "说话", "什么", "啥",
+                   "谁", "吃药", "出门", "儿子", "闺女", "孙子", "老伴"];
+  var ALIAS_STOP = "他她你谁什啥人我咱哪这那";
+
+  function tryRename(text) {
+    if (!ALIAS_TRIG.test(text)) return "";
+
+    /* 「以后叫我桂兰」—— 改的是它对老人的称呼，不是自己的名。
+       elf.js 里本来就有 callMe 这个字段，正好用上。 */
+    if (text.indexOf("叫我") >= 0 || text.indexOf("喊我") >= 0) {
+      var cm = text.match(/(?:叫我|喊我)\s*([\u4e00-\u9fa5]{1,4})/);
+      if (!cm) return "那您让我怎么叫您？\n说一声，我记着。";
+      var who = cm[1].replace(/(吧|啊|呀|哦|嘛|呢)$/, "");
+      if (who.length > 3 || ALIAS_STOP.indexOf(who.charAt(0)) >= 0) {
+        return "我没听清。\n您想让我怎么叫您？";
+      }
+      E.write({ callMe: who });
+      return "成，往后我就叫您" + who + "。\n叫顺了口，听着也亲。";
+    }
+
+    /* 小智不可改名。老人说「小智改名叫××」，先在这儿拦下；
+       「方盒子」「纸壳」也是在说它。 */
+    if (/小智|纸壳|方盒|小机器|机器人/.test(text) && !/小包|仓鼠|圆滚滚|小的/.test(text)) {
+      return "小智那名字改不了，他自己说的。\n"
+           + "想改，只能改我——我这名字您随便起。";
+    }
+
+    /* 取最后一次「叫×」：「别叫小包了，叫豆豆」要的是豆豆。 */
+    var re = /叫(?:你|您|它)?\s*([\u4e00-\u9fa5]{1,4})/g, m, last = "";
+    while ((m = re.exec(text)) !== null) last = m[1];
+
+    if (!last) return "行啊，您想叫我什么？\n两三个字就成。";
+
+    /* 砍掉粘在后面的语气词，和 social.py 里 _strip_tail 一个规矩 */
+    var tails = ["吧", "啊", "呀", "哦", "嘛", "呢", "就行", "就好", "就成"];
+    for (var i = 0; i < tails.length; i++) {
+      var t = tails[i];
+      if (last.length > t.length && last.slice(-t.length) === t) {
+        last = last.slice(0, -t.length);
+      }
+    }
+
+    /* 恢复原名要先判：「还叫小包」里的「小包」在禁用表里。 */
+    if (/还叫|改回|叫回|还是叫/.test(text) && last === "小包") {
+      if (name() === "小包") return "我本来就叫小包，没改过。";
+      E.write({ nickname: "小包" });
+      paintTitle();
+      return "成，还叫小包。\n叫惯了的名儿顺口。";
+    }
+
+    if (last.length > 3 || ALIAS_STOP.indexOf(last.charAt(0)) >= 0) {
+      return "我没听清您起的什么名。\n您再说一遍，两三个字就成。";
+    }
+    if (ALIAS_BAD.indexOf(last) >= 0) {
+      return "这个名字我不好叫。\n您换一个？叠字的最好听——豆豆、圆圆、来福，都行。";
+    }
+    if (last === name()) return "我现在就叫" + last + "，您叫，我应。";
+
+    E.write({ nickname: last });
+    paintTitle();
+    return last + "？好名儿。\n往后您就这么叫我，我一听就抬头。";
+  }
+
+  /* 老人刚说完话的这半分钟里，它不主动插嘴。见 onSend。 */
+  var busyUntil = 0;
+
+  /* ── 第一次打招呼：说清自己是谁、能干什么（2026-12-07 用户要求）──────
+     用户原话：「和小包打招呼『你好』，小包需要回复『你好』，讲解自己的能力」。
+     只做一次。第二回还说「我是您的专属陪伴精灵」，就成了客服开场白 ——
+     而它是个蹲在垫子上的家伙，不是话务员。
+
+     能力边界必须说实话。用户给的原句里写「可以问我关于网上生活缴费、
+     地铁出行、火车购票」—— 这三件它一件都办不了：小包页的 onSend 全部走
+     本地词表，不接任何办事接口。照那句写出去，老人一问就落空，
+     正好踩在第一条红线上（不假承诺）。所以改成「回小智那页，它管办」：
+     说它是谁、它陪什么、办事找谁，三句各归各位。 */
+  function firstHello(text) {
+    if (!/^\s*(你好|您好|哈喽|嗨|在吗|有人吗|在不在)/.test(String(text || ""))) return "";
+    var met = "";
+    try { met = localStorage.getItem("ylzs_elf_met") || ""; } catch (e) {}
+    if (met) return "";
+    try { localStorage.setItem("ylzs_elf_met", "1"); } catch (e) {}
+    return "你好呀~我是" + name() + "，您的专属陪伴精灵！"
+      + "\n见到您真高兴。想说话、要提醒、心里闷，都找我。"
+      + "\n交电费、查地铁、买火车票那些，回小智那页，它管办。";
+  }
+
+  /* 页面里不摆历史气泡（那是小智页的事），
+     所以说完的话直接落到房间顶部那句里。 */
+  YL.ChatInput(msgBox, {
+    placeholder: "想说什么就说",
+    /* 小包页不摆「＋」：这里没有相册/挂号/叫车那些功能，
+       那颗键点下去什么都不会出来（用户 2026-12-01 真机原话：
+       「小包的聊天框加号菜单毫无用处，无法点击，直接删除」）。 */
+    more: false,
+    onSend: function (text) {
+      /* 老人正在跟它说话：这半分钟里别插嘴。
+         主动说话要是插在这儿，他刚问完一句就被顶掉，像是没人听。 */
+      busyUntil = Date.now() + 60000;
+      /* 只取一次。原来这里调了两遍 replyOf()：屏幕上显示的和念出来的
+         会各走一次轮换，变成「写着一句、念着另一句」。 */
+      var reply = tryRename(text)
+        /* 首次问候要排在「叫它名字就应」之前：老人常说「你好，小包」，
+           那句话里有名字，先被下面那条接走就永远介绍不了自己。 */
+        || firstHello(text)
+        /* 改了名之后，「小包」这个关键词就不在 REPLIES 里了 ——
+           老人叫新名字得有人应，否则改名等于白改。 */
+        || (text.indexOf(name()) >= 0 ? "哎，我在这儿。\n您说，我不着急。" : "")
+        || answerOf(text)
+        || replyOf(text);
+      youSaid(text);
+
+      /* 问的是外头的事（新闻、养老金、医保…）→ 替他去查（2026-12-11）。
+         ————————————————————————————————————————————————
+         用户原话：「小智小包必须有联网获取信息的能力」。
+         小包屋原来是纯本地词表：老人问「养老金今年涨了吗」，它一条都答不上，
+         只能回「这事儿得看通知」—— 听着像没辙。
+         现在它自己去查，然后把查到的话念给他。
+
+         判据只写在这儿、只写「要不要多问一句」，**判断权在后端**：
+         后端说不归它管（why=not_mine），就退回本地那句。
+         两套判据各写一份迟早对不上（MEMORY 第 20 条），
+         而且宽一点没关系 —— 多问一次不伤人，答错事才伤人。 */
+      if (LOOK_WORDS.test(String(text || ""))) {
+        /* 先占一句，别让他对着空房间等。查要两秒，屋里一点动静都没有，
+           他会以为机器死了。 */
+        sayInRoom("我替您瞅一眼啊…");
+        YL.req("/api/v2/lookup?who=elf&q=" + encodeURIComponent(text))
+          .then(function (d) {
+            if (d && d.say && d.why !== "not_mine") {
+              var s = String(d.say).replace(/\n+/g, " ").trim();
+              sayInRoom(s);
+              speak(s);
+            } else {
+              sayInRoom(reply.replace(/\n/g, " "));
+              speak(reply);
+            }
+          })
+          .catch(function () {
+            /* 网不通也要说话，不能停在那句「我替您瞅一眼」上 ——
+               老人会一直等。 */
+            sayInRoom(reply.replace(/\n/g, " "));
+            speak(reply);
+          });
+        setTimeout(function () { sayInRoom(pickRoomLine()); }, 14000);
+        return;
+      }
+
+      sayInRoom(reply.replace(/\n/g, " "));
+      setTimeout(function () { speak(reply); }, 200);
+      setTimeout(function () { sayInRoom(pickRoomLine()); }, 9000);
+    }
+  });
+
+  /* ── 一起说话：询问卡与常驻条都删了（2026-11-24 按实测改）──────
+     用户原话：「小精灵进来后一直有弹窗，实际是不该有的，直接删，
+     这个拉入与取消的功能应放在小智的设置页面」。
+     所以这里不再有任何要老人当场做决定的卡片 —— 进屋就是说话。
+     开关只剩一个地方：我的 → 小智设置 → 小包（AI 宠物）。
+     那边改完会写 ylzs_elf_told，回小智那页小包会说一句。 */
+
+  /* ── 到点说话：每半分钟问一次「该不该说」─────────────────
+     排表在 elf.js（planOf / chatDue），这里只管把它的那句话放到屋里。
+     三处不说的理由，都是「说了更像假人」：
+       ① 页面在后台（他切走了，说了也没人听，还白占一次额度）；
+       ② 他刚说完话（半分钟内 —— 不然他问完一句就被顶掉）；
+       ③ 没到点、或者今天这张表上的话已经说完了。 */
+  function chatTick() {
+    if (document.visibilityState === "hidden") return;
+    if (Date.now() < busyUntil) return;
+    var d = E.chatDue();
+    if (!d) return;
+    sayInRoom(d.text);
+    if ((localStorage.getItem("ylzs_speak") || "on") === "on") speak(d.text);
+  }
+
+  function startChat() {
+    chatTick();
+    setInterval(chatTick, 30000);
+  }
+
+  /* ── 进场：先看有没有带 ?welcome=1（刚领养完）────── */
+  function boot() {
+    paintTitle();
+    paintRoom();
+    sayInRoom(pickRoomLine());
+
+    /* 先把他以前说过的事取回来（2026-12-05）。**不 await**：
+       取回来之前照样会说话，只是那句是按钟点挑的。为了等一个接口
+       让屋里空着两秒，比说一句普通问候更冷。 */
+    try { E.loadMem(); } catch (e) {}
+
+    var q = new URLSearchParams(location.search);
+    if (q.get("welcome") === "1") {
+      /* 刚取完名字进门：只打招呼，不再问「要不要拉过去」。
+         问一次就是一个必须回答的问题，而老人这会儿只想看看它长什么样。 */
+      var nm = name();
+      var hi = "我是" + nm + "！往后我就在这儿陪您了。";
+      sayInRoom(hi);
+      setTimeout(function () { speak(hi); }, 380);
+      try { history.replaceState(null, "", "elf.html" + (window.YL_V ? "?v=" + window.YL_V : "")); } catch (e) {}
+      /* 刚进门先让它把「我是谁」说完，八秒后才开始按表说话 ——
+         同一口气里说两句，老人只记得住前一句。 */
+      setTimeout(startChat, 8000);
+      return;
+    }
+
+    /* ── 主动说话（2026-12-05 重做）────────────────────
+       原来是一天一次、固定一句「我在这儿呢」。用户原话：小包的设定
+       就是会主动找老人聊天的，该在时段里随机说几次。排表在
+       elf.js 的 planOf()：时段里挑 1~4 个时刻，每句不同。
+       网页没有后台推送 —— 它只在老人打开这间屋的时候说得上话；
+       他不在屋里，话留着，一进来就看见。别写成「关了页面也会响」。 */
+    setTimeout(startChat, 1200);
+    return;
+  }
+
+  boot();
+  sayDue();
+
+  /* 从设置页返回时（bfcache），标题和房间可能还是旧的 */
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    paintTitle();
+    paintRoom();
+    if (today) today.refresh();
+  });
+})();
+</script>
+</body>
+</html>

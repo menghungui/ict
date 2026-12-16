@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>shot</title>
+<style>html,body{margin:0;padding:0;background:#e9e3d6}iframe{display:block;width:430px;height:932px;border:0}</style>
+</head>
+<body>
+<iframe id="f"></iframe>
+<script>
+var q = new URLSearchParams(location.search);
+var fs = q.get("fs");
+if (fs) { try { localStorage.setItem("ylzs_fs", fs); } catch (e) {} }
+document.getElementById("f").src = q.get("p") || "chat.html";
+</script>
+</body>
+</html>

@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>社区 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 右上角搜索 + 左上角范围键：范围键点了弹层，不再占一整行胶囊 */
+  .regionbtn {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; gap: 2px;
+    max-width: 40vw;
+    min-height: var(--tap);
+    padding: 0 10px;
+    border: none; border-radius: 14px;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: var(--fs-sm); font-weight: 700;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .regionbtn:active { background: var(--brand-soft); }
+  .regionbtn .caret { font-size: 14px; color: var(--ink-2); }
+
+  /* 标题真正居中：左右两个按钮宽度不等（左边还有小区名），
+     按 flex 排会把「街坊」推偏，看着像没对齐。 */
+  .topbar { position: relative; }
+  .topbar h1 {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 44vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  /* 右上角搜索（2026-12-13 按用户给的参考图改）。
+     原来是一颗 emoji 🔍 —— emoji 的粗细和颜色跟着系统走，画出来比正文还重，
+     看着像颗普通图标键，不像「可以在这儿打字」的地方。
+     用户要的是：短胶囊、左边浅色放大镜、右边深色小字「搜索」。
+     底色用 --bg-2（比纸深一档的凹槽色），它本来就是给输入位留的。 */
+  .topbar #searchBtn { margin-left: auto; }
+  .searchlead {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: var(--tap);
+    padding: 0 16px 0 13px;
+    border: none; border-radius: 999px;
+    background: var(--bg-2);
+    color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700;
+    letter-spacing: .5px;
+    cursor: pointer;
+  }
+  /* 放大镜比字浅一档：它是标记，不是内容；指头的落点仍旧是整颗胶囊 */
+  .searchlead .svgi { color: var(--ink-3); font-size: var(--fs-sm); }
+  .searchlead:active { background: var(--brand-soft); }
+
+  /* ── 街坊公告：墙上贴的一张纸条 ─────────────────────────────
+     2026-11-20 重做。上一版是「黄底 + 圆角 + 四边描边」，和下面的帖子
+     卡片形状一模一样，只有底色不同 —— 老人对低对比的背景色最不敏感，
+     滚过去就分不出哪条是公告、哪条是邻居说的话。
+
+     这一版让它在**形状**上就和帖子不同：
+       · 零圆角、零边框，只在左边一条 6px 墨线（像贴条压住的那道边）
+       · 底色比纸深一档，不是白卡
+       · 吸顶：往下滚也不消失，公告本来就该一直看得见
+       · 标签做成「印章」：小字号 + 宽字距 + 下短横，不占正文的字号档
+     黄色从公告上撤掉了——黄是「警示」，公告是「通知」，不是一回事。
+     现在黄色只留给防诈卡片，它才真的需要刺一下。 */
+  /* 公告不吸顶：它会和下面的分类页签抢同一个 top:0，
+     两个都 sticky 就会叠在一起。公告只有一句话，滚走就滚走；
+     分类页签是高频操作，交给它吸顶更值。 */
+  .noticebar {
+    margin: 0;
+    padding: 14px 16px 14px 14px;
+    background: var(--bg-2);
+    border-left: 6px solid var(--line);
+    border-bottom: 1px solid var(--line-3);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .noticebar .tag {
+    align-self: flex-start;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: .22em;
+    color: var(--ink-2);
+    padding-bottom: 3px;
+    border-bottom: 2px solid var(--brand);   /* 印章下的那道暖色线：唯一的彩色 */
+  }
+  .noticebar #noticeText {
+    font-size: var(--fs-base);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  /* 公告栏默认藏（2026-12-15）。`.noticebar` 自己写了 display:flex，
+     没有这一行配对，hidden 会被顶掉。后端没发公告就整条不出现，
+     原来静态里写死一条「社区医院周四上午义诊」，取数前会先闪给老人看。 */
+  .noticebar[hidden] { display: none; }
+
+  /* 分类：从「三颗胶囊」改成「页签」 ────────────────────────
+     上一版三个分类都是带边框的胶囊，选中的那个变成实心橘块。
+     加上下面的「＋」也是橘的，一屏里出现了 2 块高饱和色，
+     而帖子标题反而全黑不显眼 —— 视线被导航勾走了，这就是「色杂」。
+
+     页签的规矩：没有背景、没有边框，选中只靠「字重 + 一道下划线」。
+     这样导航的视觉重量天然低于内容，内容才有机会当主角。 */
+  .feedtabs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    gap: 2px;
+    padding: 0 8px;
+    /* 2026-12-13：第二格从「热榜前十」四个字变成「社区24小时热榜」八个字，
+       三等分（flex:1）会把这一格挤成「社区24小…」—— 名字被吃掉一半，
+       老人不知道点进去是什么。改成按字数分宽度，三格各占自己需要的量。 */
+    justify-content: space-between;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .feedtabs button {
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: var(--tap);
+    padding: 0 6px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-3);
+    /* 封顶 22px：三个四字分类等分 360 宽时要挤，导航字不能跟正文抢 */
+    font-size: min(var(--fs-base), 22px);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .feedtabs button[aria-pressed="true"] {
+    color: var(--ink);
+    font-weight: 900;
+    border-bottom-color: var(--brand);
+  }
+
+  /* ── 单列帖流（照集市排版） ──────────────────────────
+     一行一条：头像 + 昵称 + 身份小签 + 时间，下面标题加粗、正文，
+     底部评论和点赞靠左、浏览数靠右。集市是这么排的，适老化只需把字放大、行距拉开。 */
+  /* ── 帖子：一张单据 ─────────────────────────────────────────
+     2026-11-20 重做。上一版的病根是「三样东西同色同重」：
+       · 昵称 800 字重 22px，帖子标题 26px —— 只差 4px，一样重
+       · 正文用 var(--ink) 纯墨 —— 跟标题一样黑
+       · 帖子之间是 1px 墨黑实线 —— 在手机上细到看不见，整列黏成一片
+     结果就是老人扫一屏，只看到一堵均匀的灰墙，抓不到任何一条的重点。
+
+     改法（层级只靠排版，不靠颜色）：
+       ① 标题 28px / 900 / 上方 16px 留白 —— 和上面的人名彻底断开
+       ② 正文降到 --ink-2（约 8:1，仍远超 4.5:1）—— 「重」只给标题一家
+       ③ 人名降到 20px / 800 / --ink-2 —— 它属于元信息，不该跟标题抢
+       ④ 帖子之间改用底色条 —— 虚线和公告的实线左条是两种语法，分开认。
+          2026-11-20 再改：虚线也删了，换成 5px 的深纸色（≈1.3 毫米）窄带。
+          虚线仍然是一条「线」，和上面的公告贴条、印章下的暖色线、
+          头像边框、身份小签底线全是一个语汇，一屏数下来有七八条横线，
+          整页像张表格。底色带不带「线」的属性，它是纸张本身的分隔 ——
+          两条帖子之间露出一道深一档的纸，读的时候眼睛自然断句。 */
+  .feed { flex: 1 1 auto; overflow-y: auto; padding: 0 0 170px; display: block; }
+  .pcard {
+    display: block;
+    padding: 18px 16px 20px;
+    border: none;
+    /* 5px ≈ 1.3mm：手机屏上是一个「能看见但不像框」的厚度 */
+    border-bottom: 5px solid var(--bg-2);
+    background: var(--card);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .pcard:active { background: var(--bg-2); }
+  /* 公告类帖子：左边一道暖色 —— 和顶部贴条同一种语言，一眼归成一类 */
+  .pcard.k-notice {
+    border-left: 4px solid var(--brand);
+    padding-left: 14px;
+  }
+  .phead { display: flex; align-items: center; gap: 10px; }
+  /* 头像从圆改成方：圆头像属于「社交软件」，方的是「工牌 / 单据」，
+     和整体那套说明书质感一致，也跟对话区的小智头像统一。
+     默认不上色 —— 六种颜色的方块是整页最花的地方，且不携带信息。 */
+  .pava {
+    flex: 0 0 auto;
+    width: 46px; height: 46px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    background: var(--bg-2);
+    color: var(--ink);
+    display: grid; place-items: center;
+    /* 头像里只有一个姓，可以放大到 21px —— 老人要能认出是谁 */
+    font-size: 21px; font-weight: 800;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  /* 社区、机构这类官方账号：墨绿实底。一屏只会有一两个。 */
+  .pava.off { background: var(--ok); border-color: var(--ok-lo); color: #fff; }
+  html[data-fs="xl"] .pava { width: 50px; height: 50px; font-size: 19px; }
+  html[data-fs="xxl"] .pava { width: 56px; height: 56px; font-size: 21px; }
+  .pinfo { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+  .pname {
+    font-size: min(var(--fs-base), 20px);
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--ink-2);
+  }
+  .pmeta { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--ink-3); }
+  /* 小签去掉色块：色块是「色杂」的直接来源。改成下划一道短线，靠字距认。 */
+  .pbadge {
+    font-style: normal;
+    padding: 0 0 1px;
+    border: none;
+    border-bottom: 2px solid var(--line-2);
+    background: none;
+    color: var(--ink-2);
+    font-size: var(--fs-sm);
+    font-weight: 800;
+    letter-spacing: .04em;
+  }
+  .pbadge.notice { border-bottom-color: var(--brand); color: var(--ink-2); }
+  /* 求助：暖色实线，扫一眼就知道这条是在求人搭把手（2026-12-13） */
+  .pbadge.help { border-bottom-color: var(--brand); color: var(--brand); font-weight: 900; }
+  /* 已解决：灰的、虚一点。它不是「归类」，是「这件事过去了」 */
+  .pbadge.done { border-bottom-color: var(--line-2); color: var(--ink-3); }
+  /* 审核中：用虚线底，和「社区」那道实线区分开 ——
+     这是「还没定」，不是「已经归类」。 */
+  .pbadge.queued { border-bottom-style: dashed; border-bottom-color: var(--ink-3); color: var(--ink-2); }
+
+  /* 标题与正文分两栏（2026-12-14）。用户原话：
+     「帖子标题单开一栏，帖子内容字号需要小一点，不然不好区分标题和内容」。
+     上一版只有一道字号差（28 / 22，差 6px）、间距只 6px，而且切不出标题的
+     长帖会整段塞进标题栏 —— 28px 900 铺五行，读的人分不清哪句是题目。
+     现在三刀：
+       ① 标题上方留 20px（原来 14px），它自成一块，和上面的名字断开；
+       ② 正文降到 --fs-base 减 2px（22→20，行高 1.65），再浅一档色；
+       ③ 预览锁 5 行（原来 3 行），超出的由下面 .pmore 明说「点开看全文」——
+          光靠省略号，老人不知道是被截了，还是帖子就这么点。 */
+  .ptitle {
+    margin: var(--sp-3) 0 0;
+    font-size: var(--fs-lg);
+    font-weight: 900;
+    line-height: 1.36;
+    letter-spacing: -.2px;
+    word-break: break-word;
+  }
+  .ptext {
+    margin: 8px 0 0;
+    font-size: calc(var(--fs-base) - 2px);
+    font-weight: 400;
+    line-height: 1.65;
+    color: var(--ink-2);        /* 关键：正文比标题浅一档，标题才跳得出来 */
+    word-break: break-word;
+    display: -webkit-box; -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5; line-clamp: 5;
+    overflow: hidden;
+  }
+  /* 只有正文、没有标题的那一路（老帖/一长段没标点的），正文就是这张卡的主角：
+     字重提回到 600，上边距也补到 14px（没有标题那 20px 顶着，8px 会贴住人名）。
+     不补的话一屏全是浅灰小字，扫不到重点。 */
+  .ptext.plain { font-weight: 600; margin-top: 14px; }
+  /* 「点开看全文」。不做按钮：整张卡本来就是链接，卡片里再嵌一颗按钮
+     会和「顶一下」那种真按钮长一个样，老人分不清点了会去哪。 */
+  .pmore {
+    margin: 8px 0 0;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--ink-3);
+  }
+  /* 帖子配图的缩略（2026-12-12，2026-12-13 重做观感）。
+     用户两次真机提同一件事：先是「发了图看不见」，再是「图 1 · 点开看
+     这个灰框不够美观，图片需给个预览」。所以这一版三件事一起做：
+       ① 有缩略图就画真图（240px 小图，约 8KB）；
+       ② 老帖没存过小图时后端会试着从原图里取第一张 —— 但**只取 24KB 以内的**。
+          2026-12-13 线上事故之后加的闸：一条 224KB 的 thumb 让整个社区返回 461KB、
+          耗时 21–30 秒，卡在 nginx 的 30 秒超时上，用户看到的是「连不上、帖子全没了」。
+          所以老帖（原图几百 KB）现在多半落到下面的灰框，这是刻意取舍：
+          宁可没有预览，也不许一条历史数据把首页拖死。
+       ③ 多张时右下角挂一个「共 N 张」的药丸标签 ——
+          一张图看不出这条到底有几张，点进去才发现还有，是种落差。
+     高度压在 150px、object-fit:cover：这一屏要的是「一眼看出有图」，
+     不是把原图看完（点进详情才是原图，横着滑）。 */
+  .pthumbwrap {
+    position: relative; margin-top: var(--sp-2);
+    border-radius: 14px; overflow: hidden;
+    border: 1px solid var(--line); background: var(--bg-2);
+    /* 圆角裁剪对老 WebView 不稳，补一层隔离上下文 */
+    isolation: isolate;
+  }
+  .pthumb {
+    display: block; width: 100%; height: 150px;
+    object-fit: cover;
+  }
+  .pmulti {
+    position: absolute; right: 10px; bottom: 10px;
+    padding: 3px 10px 4px; border-radius: 999px;
+    background: rgba(28, 22, 16, .66);
+    color: #fff; font-size: var(--fs-sm); font-weight: 800;
+    letter-spacing: .3px;
+    /* 图很亮的时候白字会糊：加一层描边当保险 */
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  }
+  /* 老帖子只有原图、截图也取不出完整的一张：画一条灰底说明，不装作用户没发图 */
+  .pthumb.ph {
+    height: auto; min-height: 92px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin-top: var(--sp-2);
+    border-radius: 14px;
+    font-size: var(--fs-sm); font-weight: 700; color: var(--ink-3);
+    border: 1px dashed var(--line);
+  }
+  .pfoot {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 18px;
+    margin-top: var(--sp-2);
+    /* 元信息退到最后：字重 600、颜色比正文再浅一档。
+       帖子要让人先读标题，不是先看有多少人点过赞。 */
+    font-size: var(--fs-sm); font-weight: 600; color: var(--ink-3);
+  }
+  .pfoot .pview { margin-left: auto; color: var(--ink-3); font-weight: 600; }
+  /* 点赞键：不赞是灰的，赞过转砖橙。只换颜色不换字号 ——
+     数字跳动会让整行左右移动，老人的手指正停在那儿。 */
+  .pfoot .pup { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pfoot .pup.on { color: var(--brand); }
+  .empty { padding: 40px 16px; color: var(--ink-3); font-size: var(--fs-base); text-align: center; }
+
+  /* ── 社区24小时热榜（2026-12-13）──────────────────────────
+     用户原话：「热榜前十按浏览量的进行排榜，名称改成社区24小时热榜；
+     考虑到有些人爱发长贴，此榜单参考 [榜单一图] 排序，点击对应的标题行再进行帖子的展开」。
+     所以这一段不再用卡片：一条一行 —— 序号、标题（一行，长了省略）、浏览量。
+     卡片一条就占一屏半（头像、摘要、评论赞都在），十张卡翻起来像在翻十封信；
+     榜单要的是「一眼扫完十个」，想看全文的点一下标题才展开。
+     排法照模板「集市24小时火文」：前三个序号用主色，数字一律靠右对齐。 */
+  .hotlist { background: var(--bg); }
+  .hotrow {
+    display: flex; align-items: center; gap: 12px;
+    min-height: calc(var(--tap) + 16px);
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink); text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hotrow:last-child { border-bottom: 0; }
+  .hotrow:active { background: var(--brand-soft); }
+  .hotno {
+    flex: 0 0 auto; min-width: 26px; text-align: center;
+    font-size: 20px; font-weight: 800; color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .hotrow.top3 .hotno { color: var(--brand); }
+  /* 标题只占一行：长贴在榜上只露第一行，点开才看全文。
+     min-width: 0 不能省 —— 少了它，flex 子项上的省略号根本不生效（老坑）。 */
+  .hott {
+    flex: 1 1 auto; min-width: 0;
+    font-size: var(--fs-base); font-weight: 700; line-height: 1.35;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .hotv {
+    flex: 0 0 auto; color: var(--ink-3);
+    font-size: var(--fs-sm); font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .hotfoot {
+    margin: 0; padding: 12px 16px 20px;
+    color: var(--ink-3); font-size: var(--fs-sm);
+  }
+
+  /* ── 搜索整页（2026-12-13 按用户给的参考页重做）──────────────
+     原来是「点放大镜 → 弹小窗（输入框 + 五个常用词 + 找一找）」，
+     搜完在首页顶上压一条横幅说「找到 N 条」。
+     用户给的参考页是另一种东西：整页搜索 —— 返回箭头 + 「搜索」标题 +
+     胶囊输入框 + 取消 + 两个页签 + 条目列表；没结果时正中一句「未找到」。
+     照它做，理由也站得住：搜索是「离开首页去做的一件事」，
+     在首页里挤横幅，他还得先分清哪条是结果、哪条是原来的列表。 */
+  .searchpage {
+    position: absolute; inset: 0; z-index: 60;
+    display: none; flex-direction: column;
+    background: var(--bg);
+  }
+  .searchpage.on { display: flex; }
+
+  /* 头一行：返回 + 居中的「搜索」。左右各留同样宽，标题才真在中间 */
+  .shead {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 8px;
+    min-height: 76px; padding: 8px 10px;
+    background: var(--bg); border-bottom: 2px solid var(--line);
+  }
+  .shead .stit {
+    flex: 1 1 auto; text-align: center;
+    font-size: var(--fs-lg); font-weight: 800; letter-spacing: 1px;
+  }
+  .shead .sgap { flex: 0 0 var(--tap); width: var(--tap); }
+
+  /* 搜索框那一行：胶囊框 + 右边一个「取消」。
+     取消是纯文字（参考页也是文字），不占按钮位 —— 老人要找的是「怎么退出去」，
+     一颗描边按钮会和旁边的「＋」抢注意力。 */
+  .sline {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+  }
+  .sbox {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 14px;
+    border-radius: 999px; background: var(--bg-2);
+  }
+  .sbox .svgi { color: var(--ink-3); }
+  .sbox input {
+    flex: 1 1 auto; min-width: 0;
+    height: calc(var(--tap) + 4px);
+    border: none; background: none; outline: none;
+    font-family: inherit; font-size: var(--fs-base); font-weight: 700;
+    color: var(--ink);
+  }
+  .sbox input::placeholder { color: var(--ink-3); font-weight: 400; }
+  .scancel {
+    flex: 0 0 auto; min-height: var(--tap); padding: 0 8px;
+    border: none; background: none;
+    color: var(--brand);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* 两个页签：选中那条下面一道短横线（参考页的做法），不做成按钮块 ——
+     块状按钮会被读成「按了就切走」，页签只是换一种排法。 */
+  .stabs {
+    flex: 0 0 auto;
+    display: flex; border-bottom: 1px solid var(--line);
+  }
+  .stabs button {
+    flex: 1 1 0; position: relative;
+    min-height: calc(var(--tap) + 4px);
+    border: none; background: none;
+    color: var(--ink-2);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 700;
+    cursor: pointer;
+  }
+  .stabs button[aria-pressed="true"] { color: var(--ink); font-weight: 800; }
+  .stabs button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute; left: 50%; bottom: 0;
+    width: 56px; height: 4px; margin-left: -28px;
+    border-radius: 2px; background: var(--brand);
+  }
+
+  .sbody { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 24px; }
+
+  /* 一条结果（2026-12-13）。参考页的条目结构：头像、昵称与时间一行、
+     标题（关键词标色）、正文两行、底下「#圈子# 时间 · 多少人看过」。 */
+  .srow {
+    display: flex; gap: 12px;
+    padding: 16px;
+    border-bottom: 1px solid var(--line);
+    text-decoration: none; color: inherit;
+  }
+  .srow:active { background: var(--brand-soft); }
+  .sava {
+    flex: 0 0 40px; width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; background: var(--bg-2);
+    color: var(--ink-2); font-size: var(--fs-base); font-weight: 800;
+  }
+  .smain { flex: 1 1 auto; min-width: 0; }
+  .stop { display: flex; align-items: center; gap: 8px; }
+  .snick { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
+  .stime { margin-left: auto; font-size: var(--fs-sm); color: var(--ink-3); }
+  .stit2 {
+    margin: 4px 0 0;
+    font-size: var(--fs-base); font-weight: 800; line-height: 1.5; color: var(--ink);
+  }
+  /* 命中的那几个字标成本站主色（砖橙）。不用底色块 —— 大字号下有底色
+     会把行距顶开，一整屏读起来像被戳了好多洞。 */
+  .stit2 mark, .ssnip mark { background: none; color: var(--brand); font-weight: 800; }
+  .ssnip {
+    margin: 4px 0 0;
+    font-size: var(--fs-sm); line-height: 1.65; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .sfoot {
+    margin-top: 8px;
+    display: flex; flex-wrap: wrap; gap: 4px 12px;
+    font-size: var(--fs-sm); color: var(--ink-3);
+  }
+  .sfoot .stag { color: var(--brand); }
+  .scount {
+    margin: 0; padding: 12px 16px;
+    font-size: var(--fs-sm); color: var(--ink-3);
+  }
+  .shint { padding: 18px 16px; }
+  .shint p { margin: 0 0 12px; font-size: var(--fs-sm); line-height: 1.72; color: var(--ink-2); }
+  .swords { display: flex; flex-wrap: wrap; gap: 10px; }
+  .swords button {
+    min-height: var(--tap); padding: 0 20px;
+    border: 2px solid var(--line-2); border-radius: 999px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 700;
+    cursor: pointer;
+  }
+  .swords button:active { background: var(--brand-soft); }
+  /* 没结果：照着参考页的做法放在正中偏上，一句话，不弹窗。
+     pre-line：文案里那句换行要真的换行 —— 「社区里还没人说过 X」和
+     「换个词试试」是两件事，挤成一行读起来像一句唠叨。 */
+  .sempty {
+    padding: 44px 24px;
+    text-align: center;
+    font-size: var(--fs-base); line-height: 1.8; color: var(--ink-3);
+    white-space: pre-line;
+  }
+
+  /* 发不出去时的提示：不是错误弹窗，是一句话，红字，就贴在输入框上面 */
+  .errmsg {
+    display: none; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px;
+    background: #fdeceb; border: 1px solid #e6a8a2; color: #8d1f16;
+    font-size: var(--fs-base); font-weight: 700; line-height: 1.6;
+  }
+
+  /* 发帖弹层里的类型四选一（2×2 排，flex 40% 自动换行） */
+  .kinds { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .kinds button {
+    flex: 1 1 40%; min-height: var(--tap); border-radius: 14px;
+    border: 2px solid var(--line-2); background: var(--bg); color: var(--ink);
+    font-size: var(--fs-base); font-weight: 700;
+  }
+  .kinds button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+  /* 范围选择的三个大按钮 */
+  .regions { display: flex; flex-direction: column; gap: 12px; }
+  .regions button {
+    min-height: calc(var(--tap) + 8px); border-radius: 16px;
+    border: 2px solid var(--line-2); background: var(--bg); color: var(--ink);
+    font-size: var(--fs-base); font-weight: 700;
+  }
+  .regions button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  /* 当前定位那一行（2026-12-14）。认不出就写认不出，不拿「本小区」冒充。 */
+  .locline {
+    margin: 0 0 14px;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+  .locline b { color: var(--ink); font-weight: 800; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="regionbtn" id="regionBtn" type="button" aria-haspopup="dialog"><span class="svgi" data-ic="loc" aria-hidden="true"></span> <span id="regionName">全国</span> <span class="caret">▾</span></button>
+    <h1>社区</h1>
+    <button class="searchlead" id="searchBtn" type="button" aria-label="搜索社区里的帖子">
+      <span class="svgi" data-ic="search" aria-hidden="true"></span><span>搜索</span>
+    </button>
+  </header>
+
+  <main class="feed" id="feed">
+    <!-- 公告有没有由后端说了算（2026-12-15）。静态里不再写一条示例公告：
+         之前写死的那条在取数前会闪出来，即使后端根本没发公告它也一直在。 -->
+    <div class="noticebar" id="noticebar" hidden>
+      <span class="tag">社区公告</span>
+      <span id="noticeText"></span>
+    </div>
+
+    <div class="feedtabs" id="feedtabs">
+      <button type="button" data-seg="latest" aria-pressed="true">最新</button>
+      <button type="button" data-seg="hot" aria-pressed="false">社区24小时热榜</button>
+      <button type="button" data-seg="pending" aria-pressed="false">求助</button>
+    </div>
+
+    <div id="list"></div>
+  </main>
+
+  <button class="fabplus" id="newPost" type="button" aria-label="发一条">＋</button>
+
+  <!-- 搜索（2026-12-10 做成真的，2026-12-13 按参考页改成整页）：
+       老人想借剪刀、借酱油，就在这里打一个词。
+       没加后端搜索接口：社区一屏几十条，他搜的是实物词，字面包含就够；
+       加接口要动 store.py / db.py 两条存储路径（各写一份），收益不成比例。 -->
+
+  <!-- 范围选择（2026-12-14 重做）：
+       点左上角「📍全国 ▾」弹出来。默认全国；「本区域 / 全市」这两个名字
+       要看定位到哪儿才定 —— 在郑州金水区就叫「金水区 / 郑州市」，
+       在上海陆家嘴就叫「陆家嘴 / 上海」。没拿到位置之前它们就叫本区域 / 全市，
+       点了先去申请一次位置权限。 -->
+  <div class="sheet" id="sheetRegion">
+    <div class="box">
+      <h3>看哪个范围</h3>
+      <p class="locline" id="locLine">还没定位。点下面「本区域」或「全市」，手机会问一次能不能知道您在哪儿。</p>
+      <div class="regions" id="regions">
+        <button type="button" data-level="community" aria-pressed="false">本区域</button>
+        <button type="button" data-level="city" aria-pressed="false">全市</button>
+        <button type="button" data-level="nation" aria-pressed="true">全国</button>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="regionCancel" type="button">算了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 发帖入口改成整页编辑（2026-12-10）。
+       原来右下角那个「＋」弹的是一个小层，只能当场说一句话就发出去：
+       发不了图、没有标题、不能预览、选不了标签和圈子。
+       用户真机反馈「老人无法发送图片」，所以整条路径重做：
+       ＋ → post-new.html（编辑）→ 预览（加图/标签/圈子）→ 发出。
+       旧的四选一弹层连同 kinds / newComposer 一起删掉，避免留两套发帖路径。 -->
+
+  <nav class="tabbar">
+    <a href="community.html?v=__V__" aria-current="page"><span class="k">🏘</span>社区</a>
+    <a href="chat.html?v=__V__"><span class="k">💬</span>小智</a>
+    <a href="me.html?v=__V__"><span class="k">👤</span>我的</a>
+  </nav>
+
+  <!-- 搜索整页（2026-12-13）。放在最外层最后一个：
+       它要盖住底下三个菜单，也要盖住右下角那个「＋」——
+       搜索当场是一件独立的事，底下任何一颗按钮都不该被误点。 -->
+  <div class="searchpage" id="searchPage">
+    <div class="shead">
+      <button class="iconbtn" id="searchBack" type="button" aria-label="回到社区">
+        <span class="svgi" data-ic="back" aria-hidden="true"></span>
+      </button>
+      <span class="stit">搜索</span>
+      <span class="sgap"></span>
+    </div>
+
+    <div class="sline">
+      <div class="sbox">
+        <span class="svgi" data-ic="search" aria-hidden="true"></span>
+        <input id="skw" type="search" placeholder="搜个词，比如「梯子」"
+               autocomplete="off" aria-label="搜索关键词">
+      </div>
+      <button class="scancel" id="searchCancel" type="button">取消</button>
+    </div>
+
+    <div class="stabs" id="stabs">
+      <button type="button" data-sort="time" aria-pressed="true">最新</button>
+      <button type="button" data-sort="view" aria-pressed="false">最多人看</button>
+    </div>
+
+    <div class="sbody" id="sbody"></div>
+  </div>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  /* 本地兜底数据（2026-12-10 清空）。
+     原来是 10 条演示帖（李桂兰的猫、王秀英的楼上、赵玉兰的豆角……），
+     用户要求全删：「包括社区帖子，这些虚拟的就删掉吧，做演示视频我会自己重走所有步骤」。
+     留着空数组是为了结构不变 —— 后端连不上时它算出的是「一段都没有」，
+     下面的 paint() 会把这件事说清楚，而不是白屏。 */
+
+  /* 当前范围只有一个来源：CUR（2026-12-14）。
+     之前另有一个 LEVEL，只在声明、load 里赋值、末尾 load(LEVEL) 三处出现 ——
+     它不参与界面判定，于是「左上角写着全国、取的却是本小区」这种错
+     一个字都不会报。两个状态说同一件事，迟早各说各的，删掉一个。 */
+  var SEG = "latest";
+  var DATA = null;          // 后端返回的 {notice, hot, pending, latest}
+  /* 正在取数据。搜索页要分清「还在取」和「取不到」——
+     这两种都说「连不上」，网明明是好的，他会一直去拔路由器。 */
+  var LOADING = false;
+
+  /* 头像不再上色（2026-11-20）。
+     原来按昵称哈希从 6 支颜色里挑一支，一屏 5 条帖子就有 5 个不同颜色的
+     方块，这是整页「花」的最大来源 —— 而它携带的信息量为零。
+     现在统一成纸底墨线牌，只有社区/机构这类官方账号是墨绿实底。
+     一屏里最多出现一个彩色头像，眼睛才落到标题上。 */
+
+  /* 集市是「标题 + 正文」，我们的数据只有一段话。
+     切法统一放在 assets/app.js 的 YL.splitPost 里（2026-12-14）。
+     原来这里有一份本地 splitTitle（按第一个句读切 4–18 字），详情页没有 ——
+     于是同一段话在列表里被切成「标题 + 正文」，点进去又粘成一整段。
+     切法只有一份，两页才不会各说各的。 */
+
+  /* 正文预览锁在五行（见样式 .ptext 的 line-clamp）。
+     这个字数阈值只用来决定「要不要多说一句『点开看全文』」：jsdom 量不出
+     行高，溢出与否只能按字数近似 —— 390 宽、20px 字号，一行约 17 字，
+     五行约 85 字。取 72 是有意往早里说：标点密、夹着数字的长句会比整数
+     早一行溢出，多提示一句的代价，远小于「明明还有半篇、老人以为就这些」。
+     行内 clamp 才是真闸，这里只管那句提示。 */
+  var PREVIEW_CHARS = 72;
+
+  /* 时间文案统一在 assets/app.js 的 YL.when 里（2026-12-13 从这儿搬走的）。
+     原来这一份是 `h + " 小时前"` / `Math.floor(h/24) + " 天前"`：
+     一小时内的帖子全说「刚发出去」，满一天的天数还是四舍五入的，老人对不上日历。 */
+
+  /* 点过的赞记在本机：值 "1" 是赞过，"0" 或没有是没赞。 */
+  function likeKey(id) { return "ylzs_like_" + id; }
+  function isLiked(id) {
+    try { return (window.YL_LS && YL_LS.get(likeKey(id))) === "1"; }
+    catch (e) { return false; }
+  }
+
+  /* 这台手机的匿名身份（2026-12-04 晚）。
+     为什么不能直接传 "我"：后端 store.up 是按 viewer 去重的 ——
+     人人都是「我」，就等于全站共用一个赞：第一位老人赞过之后，
+     后面每个人点下去都返回 already，数字再也不动，而他以为赞上了。
+     用本机生成的一串随机字符，换手机就换人，正好对上「一人一票」的初衷。
+     不传手机号、不传任何能认出人的东西 —— 我们也不需要知道他是谁。 */
+  function viewerId() {
+    var v = "";
+    try { v = YL_LS.get("ylzs_uid") || ""; } catch (e) { v = ""; }
+    if (v) return v;
+    v = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    try { YL_LS.set("ylzs_uid", v); } catch (e) {}
+    return v;
+  }
+
+  function badge(p) {
+    /* 「审核中」这个徽标 2026-12-10 之后只在历史数据上出现 ——
+       审核改成发帖当场做了（脏话当场拦，过了直接上社区），新帖不会再是 queued。
+       留着它是因为老帖还在库里，而且 pending（被举报撤下）和它不能混： */
+    if (p.review_status === "queued") return { text: "审核中", cls: "queued" };
+    if (p.kind === "notice") return { text: "社区", cls: "notice" };
+    /* 求助帖两种状态分开说（2026-12-13）。「已解决」必须是灰的、带一道实线，
+       不能和「求助」长一个样 —— 老人扫一眼要知道这条还缺不缺人搭把手。 */
+    if (p.kind === "help") {
+      return p.solved ? { text: "已解决", cls: "done" } : { text: "求助", cls: "help" };
+    }
+    return null;
+  }
+
+  function card(p) {
+    var name = p.nickname || p.name || "邻居";
+    var view = p.view_count != null ? p.view_count : (p.view || 0);
+    var up = p.up_count != null ? p.up_count : (p.up || 0);
+    var reply = p.reply_count != null ? p.reply_count : (p.reply || 0);
+    var hours = p.hours != null ? p.hours : 0;
+
+    var a = document.createElement("a");
+    /* 公告类帖子左边缘加一道暖色，和顶部那条贴条用同一种语言 ——
+       这样「哪几条是社区发的通知」不用读字，扫一眼边就知道。 */
+    a.className = "pcard" + (p.kind === "notice" ? " k-notice" : "");
+    a.href = "post.html?id=" + p.id;
+
+    var head = document.createElement("div");
+    head.className = "phead";
+    var ava = document.createElement("span");
+    ava.className = "pava" + (p.kind === "notice" ? " off" : "");
+    /* 只放姓。上一版放名字最后两个字，结果头像里「刘凤」、
+       旁边又写「刘凤」——一个名字在同一行出现两次，白占一块地方。
+       一个字刚好把「谁说的」提示出来，剩下的交给旁边的全名。 */
+    ava.textContent = name.slice(0, 1);
+    head.appendChild(ava);
+
+    var info = document.createElement("div");
+    info.className = "pinfo";
+    var nm = document.createElement("span");
+    nm.className = "pname";
+    nm.textContent = name;
+    info.appendChild(nm);
+
+    var meta = document.createElement("span");
+    meta.className = "pmeta";
+    var b = badge(p);
+    if (b) {
+      var bd = document.createElement("i");
+      bd.className = "pbadge " + b.cls;
+      bd.textContent = b.text;
+      meta.appendChild(bd);
+    }
+    var tm = document.createElement("em");
+    tm.style.fontStyle = "normal";
+    /* 时间只由 YL.when 一处算（2026-12-13）。原来这里是本地 timeText(hours)，
+       按四舍五入的小时数说「1.1 小时前」，详情页又是另一套 rel() —— 同一张卡
+       换个页面说法就不一样。现在两页都走 YL.when(created_at, hours)。 */
+    tm.textContent = YL.when(p.created_at, hours);
+    meta.appendChild(tm);
+    info.appendChild(meta);
+    head.appendChild(info);
+    a.appendChild(head);
+
+    /* 标题一栏、正文一栏（2026-12-14）。没有标题时不画空标题 ——
+       老帖和「一口气说完」的长贴只有正文，那就让正文当主角（.plain 提字重），
+       不许拿一句「（无标题）」占位。 */
+    var parts = YL.splitPost(p.text || "");
+    if (parts[0]) {
+      var h2 = document.createElement("h2");
+      h2.className = "ptitle";
+      h2.textContent = parts[0];
+      a.appendChild(h2);
+    }
+    if (parts[1]) {
+      var tx = document.createElement("p");
+      tx.className = "ptext" + (parts[0] ? "" : " plain");
+      tx.textContent = parts[1];
+      a.appendChild(tx);
+    }
+    /* 「点开看全文」这一句挂到卡片末尾（2026-12-14）：
+       原来紧跟正文，有图的帖子就变成「正文 → 提示 → 图」——
+       提示在图上面，老人会以为图是「全文」里的。先让图说完，再说还有字。 */
+    var moreTip = (parts[1] && parts[1].length >= PREVIEW_CHARS)
+      ? document.createElement("div") : null;
+    if (moreTip) {
+      moreTip.className = "pmore";
+      moreTip.textContent = "点开看全文 ›";
+    }
+
+    /* 配图缩略（2026-12-12，2026-12-13 改成真预览）。
+       三种情况都要说清楚：有图 → 画图（多张带角标）；
+       老帖取不出完整的一张 → 灰条说明；真没图 → 什么都不加。
+       图片加载失败（数据被切一半、格式坏了）也要换成灰条 ——
+       破图比灰条更难看，老人会以为手机坏了。 */
+    var pics = p.pic_count || 0;
+    if (p.thumb) {
+      var wrap = document.createElement("div");
+      wrap.className = "pthumbwrap";
+      var th = document.createElement("img");
+      th.className = "pthumb";
+      th.src = p.thumb;
+      th.alt = "帖子配图";
+      th.loading = "lazy";
+      th.addEventListener("error", function () {
+        var ph = document.createElement("div");
+        ph.className = "pthumb ph";
+        ph.textContent = "图 " + pics + " · 点开看";
+        if (wrap.parentNode) wrap.parentNode.replaceChild(ph, wrap);
+      });
+      wrap.appendChild(th);
+      if (pics > 1) {
+        var mu = document.createElement("span");
+        mu.className = "pmulti";
+        mu.textContent = "共 " + pics + " 张";
+        wrap.appendChild(mu);
+      }
+      a.appendChild(wrap);
+    } else if (pics > 0) {
+      var ph2 = document.createElement("div");
+      ph2.className = "pthumb ph";
+      ph2.textContent = "图 " + pics + " · 点开看";
+      a.appendChild(ph2);
+    }
+
+    /* 图说完了，再说「后面还有字」。没有图时它就紧贴正文，位置一样对。 */
+    if (moreTip) a.appendChild(moreTip);
+
+    var foot = document.createElement("div");
+    foot.className = "pfoot";
+    var c1 = document.createElement("span");
+    /* 集市是图标 + 数字。0 也写 0 —— 写「还没人回应」五个字在 xxl 下会把浏览数挤到第二行。 */
+    c1.innerHTML = '<span class="svgi" data-ic="chat" aria-hidden="true"></span> ' + reply;
+    /* 点赞（2026-12-04 晚）。原来这里只是个数字 —— 老人问「怎么给邻居点个赞」，
+       我们指着说「就在那条底下」，手指按上去却什么也不发生。
+       比做不到更糟的是假装做得到，所以把它做成真的，调后端一直在的
+       POST /api/v2/posts/<id>/up（store.up 按 viewer 去重，一人一赞）。
+
+       注意数字**不许再加 1**：后端返回的 up_count 里已经含「我」这一票，
+       前端再补一下就变成一次点赞算两票（本机看起来「赞了俩」）。
+       标不标红只看本机记没记过，跟数字是两回事。 */
+    var c2 = document.createElement("span");
+    c2.className = "pup";
+    c2.setAttribute("role", "button");
+    c2.setAttribute("data-pid", p.id);
+    if (isLiked(p.id)) c2.className += " on";
+    c2.innerHTML = '<span class="svgi" data-ic="thumb" aria-hidden="true"></span> ' + up;
+    var c3 = document.createElement("span");
+    c3.className = "pview";
+    c3.textContent = view < 5 ? "" : view + " 人看过";
+    foot.appendChild(c1); foot.appendChild(c2); foot.appendChild(c3);
+    a.appendChild(foot);
+
+    /* 2026-12-13：这里原来挂一个「第 N 名」的圆牌。热榜改成排行榜之后
+       榜单不再走卡片（走下面的 hotRow），这个圆牌就没有调用方了 —— 一起删。
+       留着它的后果是下一个人看见 .rank 还在，以为热榜是卡片式的。 */
+    return a;
+  }
+
+  /* 榜单右侧的数字（2026-12-13）：一万以上写「1.2万」，一万以内写原数。
+     参考模板上写的是 7.1K —— K 这个字母老人不认识，三十几就写三十几，
+     真到上万了按中国人的说法写「万」。 */
+  function bignum(n) {
+    n = n || 0;
+    if (n < 10000) return String(n);
+    return (Math.round(n / 1000) / 10) + "万";
+  }
+
+  /* 热榜的一行（2026-12-13）。为什么不复用 card：
+     卡片是「一条帖子摊开给人读」——头像、昵称、摘要、评论赞、浏览；
+     一屏只放得下一条半。榜单是「十条并排给人扫」，一行里只能有
+     序号、标题、浏览量三样东西，多一样就把标题挤没了。
+     点整行去详情页 —— 那就是「展开」：长贴在榜上只露一行，点开才是全文。 */
+  function hotRow(p, i) {
+    var a = document.createElement("a");
+    a.className = "hotrow" + (i < 3 ? " top3" : "");
+    a.href = "post.html?id=" + p.id;
+
+    var no = document.createElement("span");
+    no.className = "hotno";
+    /* 序号用真数字，不用「第一名」三个字：一行只有 300 多宽，
+       十行全写「第X名」标题就只剩五六个字宽。 */
+    no.textContent = i + 1;
+
+    var t = document.createElement("span");
+    t.className = "hott";
+    /* 标题跟卡片同一个切法（2026-12-14 起都走 YL.splitPost）。
+       切不出标题的长贴（一整段没标点）拿正文开头顶上 —— 榜上不能留空行。
+       长贴要再切一刀：一口气说 40 字才打句号的人真不少，第一句照样放不进
+       300 多宽的榜行。只在 JS 里截、不靠 CSS 省略号兜底，是因为省略号
+       挡不住屏读器 —— 它会把 60 个字全念出来，老人听到一串没有头尾的话。 */
+    var sp = YL.splitPost(p.text || "");
+    var ti = sp[0] || sp[1] || "（这条没写字）";
+    if (ti.length > 20) ti = ti.slice(0, 20);
+    t.textContent = ti;
+
+    var v = document.createElement("span");
+    v.className = "hotv";
+    v.textContent = bignum(p.view_count != null ? p.view_count : (p.view || 0));
+
+    a.appendChild(no); a.appendChild(t); a.appendChild(v);
+    return a;
+  }
+
+  /* ── 搜索（2026-12-10 做成真的，2026-12-13 挪进整页）──────────────
+     为什么在前端过滤而不是加一个后端搜索接口：
+     一屏就这么几十条，老人搜的是「剪刀」「酱油」这种实物词，字面包含就够；
+     加接口要动 store.py / db.py 两条存储路径，收益不成比例。
+     排序两种：按时间（后端 to_card 给的 hours 升序，越小越新）、
+     按浏览（view_count 降序）。两个都是真数据，不编排序理由。 */
+  var KW = "";
+  var SORT = "time";
+
+  function hoursOf(p) { return p.hours != null ? p.hours : 999999; }
+
+  /* 三个分段（最新/热榜/求助）里会有同一条，按 id 去重再搜 ——
+     否则搜「剪刀」会看见同一条出现两次，老人以为发重了。 */
+  function allPosts() {
+    var d = DATA;
+    var m = {};
+    ["latest", "hot", "pending"].forEach(function (k) {
+      (d && d[k] || []).forEach(function (p) { m[p.id] = p; });
+    });
+    var arr = [];
+    for (var k in m) arr.push(m[k]);
+    return arr;
+  }
+
+  /* 正文和作者名都搜。标题是从正文切出来的，所以搜正文就覆盖了标题；
+     作者名单独加一条，老人会说「搜搜刘凤说的」。 */
+  function matchKw(p, kw) {
+    var s = (p.text || "") + " " + (p.nickname || p.name || "");
+    return s.indexOf(kw) >= 0;
+  }
+
+  /* 命中的那几个字标色。用 DOM 拼、不用 innerHTML ——
+     帖子是邻居写的，正文里带一个「<」就能把整页撑坏。 */
+  function hi(el, text, kw) {
+    el.textContent = "";
+    if (!kw) { el.textContent = text; return; }
+    var i = 0, at;
+    while ((at = text.indexOf(kw, i)) >= 0) {
+      if (at > i) el.appendChild(document.createTextNode(text.slice(i, at)));
+      var m = document.createElement("mark");
+      m.textContent = kw;
+      el.appendChild(m);
+      i = at + kw.length;
+    }
+    if (i < text.length) el.appendChild(document.createTextNode(text.slice(i)));
+  }
+
+  /* 一条搜索结果（2026-12-13）。结构照用户给的参考页：
+     头像、昵称与时间一行、标题（命中处标色）、正文两行、
+     底下「#圈子# · 多少人看过 · 几张图」。 */
+  function srow(p, kw) {
+    var a = document.createElement("a");
+    a.className = "srow";
+    a.href = "post.html?id=" + encodeURIComponent(p.id);
+
+    var av = document.createElement("span");
+    av.className = "sava";
+    av.textContent = (p.nickname || p.name || "邻居").slice(0, 1);
+    a.appendChild(av);
+
+    var main = document.createElement("div");
+    main.className = "smain";
+
+    var top = document.createElement("div");
+    top.className = "stop";
+    var nm = document.createElement("span");
+    nm.className = "snick";
+    nm.textContent = p.nickname || p.name || "邻居";
+    top.appendChild(nm);
+    var b = badge(p);
+    if (b) {
+      var bd = document.createElement("i");
+      bd.className = "pbadge " + b.cls;
+      bd.textContent = b.text;
+      top.appendChild(bd);
+    }
+    var tm = document.createElement("span");
+    tm.className = "stime";
+    tm.textContent = YL.when(p.created_at, p.hours);
+    top.appendChild(tm);
+    main.appendChild(top);
+
+    /* 搜索结果的行也走同一份切法（2026-12-14）：
+       这里原来自己调 splitTitle，切法一改就和列表不一致 ——
+       搜出来的那条「没标题」，点进去却顶着一个大字标题。 */
+    var parts = YL.splitPost(p.text || "");
+    var ti = document.createElement("h3");
+    ti.className = "stit2";
+    hi(ti, parts[0] || parts[1] || "（这条没写字）", kw);
+    main.appendChild(ti);
+
+    if (parts[0] && parts[1]) {
+      var sn = document.createElement("p");
+      sn.className = "ssnip";
+      hi(sn, parts[1], kw);
+      main.appendChild(sn);
+    }
+
+    var foot = document.createElement("div");
+    foot.className = "sfoot";
+    var circle = (p.circle || "").trim();
+    var tag = circle || ((p.tags || "").split(/[,，\s]+/)[0] || "");
+    if (tag) {
+      var st = document.createElement("span");
+      st.className = "stag";
+      st.textContent = "#" + tag + "#";
+      foot.appendChild(st);
+    }
+    var vw = document.createElement("span");
+    vw.textContent = bignum(p.view_count != null ? p.view_count : (p.view || 0)) + " 人看过";
+    foot.appendChild(vw);
+    var pics = p.pic_count || 0;
+    if (pics > 0) {
+      var pc = document.createElement("span");
+      pc.textContent = pics + " 张图";
+      foot.appendChild(pc);
+    }
+    main.appendChild(foot);
+
+    a.appendChild(main);
+    return a;
+  }
+
+  /* 结果区。没打词时先给五个能点的词 —— 他不会打字，这一步是唯一进得去的门。 */
+  function renderResults() {
+    var body = document.getElementById("sbody");
+    if (!body) return;
+    body.innerHTML = "";
+    var kw = (KW || "").trim();
+
+    if (!kw) {
+      var hint = document.createElement("div");
+      hint.className = "shint";
+      var tip = document.createElement("p");
+      tip.textContent = "想找什么？点一个词试试，也可以自己打字。";
+      hint.appendChild(tip);
+      var ws = document.createElement("div");
+      ws.className = "swords";
+      ["梯子", "酱油", "剪刀", "猫", "义诊", "物业"].forEach(function (w) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = w;
+        b.addEventListener("click", function () {
+          document.getElementById("skw").value = w;
+          KW = w;
+          renderResults();
+        });
+        ws.appendChild(b);
+      });
+      hint.appendChild(ws);
+      body.appendChild(hint);
+      return;
+    }
+
+    /* DATA 为 null = 后端没连上。这时候说「没找着」是撒谎：
+       帖子可能在，是这条线断了（和首页那段同一个道理）。
+       但「还在取」也得分开说 —— 刚进页面就点搜索，网是好的，别让他去拔路由器。 */
+    if (!DATA) {
+      var off = document.createElement("div");
+      off.className = "sempty";
+      off.textContent = LOADING
+        ? "正在取社区里的帖子，稍等一下再搜。"
+        : "这会儿连不上，等会儿再搜一次。";
+      body.appendChild(off);
+      return;
+    }
+
+    var hits = allPosts().filter(function (p) { return matchKw(p, kw); });
+    hits.sort(SORT === "view"
+      ? function (a, b) {
+          var av = a.view_count != null ? a.view_count : (a.view || 0);
+          var bv = b.view_count != null ? b.view_count : (b.view || 0);
+          return bv - av;
+        }
+      : function (a, b) { return hoursOf(a) - hoursOf(b); });
+
+    if (!hits.length) {
+      var em = document.createElement("div");
+      em.className = "sempty";
+      em.textContent = "社区里还没人说过「" + kw + "」。\n换个词试试，比如「梯子」换成「凳子」。";
+      body.appendChild(em);
+      return;
+    }
+
+    var cnt = document.createElement("p");
+    cnt.className = "scount";
+    cnt.textContent = "找到 " + hits.length + " 条"
+      + (SORT === "view" ? "，看的人多的在前" : "，新的在前");
+    body.appendChild(cnt);
+    hits.forEach(function (p) { body.appendChild(srow(p, kw)); });
+  }
+
+  function paint() {
+    var box = document.getElementById("list");
+    box.innerHTML = "";
+
+    /* 搜索结果不在这儿画了（2026-12-13）：搜索改成整页，
+       结果是 #sbody 那一块。首页永远是「最新/热榜/求助」三段，
+       他关掉搜索回来，看到的就是走之前那三段 —— 不会莫名其妙变成一堆结果。 */
+
+    /* 两件事必须分开说（2026-12-10）：
+       DATA 为 null = 后端没连上，这时候说「这一段没有帖子」是撒谎 ——
+       帖子可能在，是这条线断了。真的空了（连上了、库里一条都没有）才是另一种说法。 */
+    if (!DATA) {
+      box.innerHTML = '<div class="empty">这会儿连不上，等会儿再看看。'
+        + '您刚才发的东西没丢。</div>';
+      return;
+    }
+    var d = DATA;
+    var list = (d && d[SEG]) || [];
+    if (!list.length) {
+      /* 空库的文案（演示视频从零开始，这一段一定会出现）：
+         不能写「暂无内容」，那是系统的口吻；也不能只说「没有」，
+         老人听完会以为是自己不会用。给一条能立刻做的事。
+         求助区单独一句（2026-12-13）：这里空是好事 —— 说明没有人等帮手，
+         不能让老人以为「没人理我」或「这个入口坏了」。 */
+      box.innerHTML = SEG === "hot"
+        ? '<div class="empty">这 24 小时里还没有人看过帖子。<br>等有人看了，这儿就排出来了。</div>'
+        : SEG === "pending"
+          ? '<div class="empty">这会儿没有等着搭把手的事。<br>谁家有事要人帮，点右下角「＋」，'
+            + '选「请人帮个忙」，他那条就挂在这儿。</div>'
+          : '<div class="empty">社区里还没有帖子。<br>您发一条，就是头一条 —— '
+            + '右下角那个「＋」。</div>';
+      return;
+    }
+    /* 24 小时热榜走排行榜（2026-12-13）：一行一条，点标题行去详情页展开全文 */
+    if (SEG === "hot") {
+      var hl = document.createElement("div");
+      hl.className = "hotlist";
+      list.forEach(function (p, i) { hl.appendChild(hotRow(p, i)); });
+      box.appendChild(hl);
+      var ft = document.createElement("p");
+      ft.className = "hotfoot";
+      ft.textContent = "右边是这一条被看过的次数。点一下看全文。";
+      box.appendChild(ft);
+      return;
+    }
+    list.forEach(function (p) { box.appendChild(card(p)); });
+  }
+
+  /* 原来的 localSegs()（前端兜底算热榜/待帮）已经删掉（2026-12-10）：
+     演示帖清空之后它只会算出三个空数组，留着就是一段永远走不到的死代码。
+     热榜和「还没人帮」现在只认真后端给的分段。 */
+
+  async function load(level) {
+    LOADING = true;
+    var d = await YL.req("/api/v2/feed?level=" + encodeURIComponent(level));
+    /* 只有真数据才覆盖本地兜底。YL.req 拿不到数据时返回 {__err:"…"}，
+       原来直接把它当数据存下来，paint() 里 d.latest 就是 undefined ——
+       表现为整页空白，比连不上还糟。 */
+    DATA = (d && !d.__err) ? d : null;
+    LOADING = false;
+    /* 公告：后端有才显示，没有就整条藏着（2026-12-15）。
+       旧逻辑只在有公告时覆盖文字、没有时什么都不做 —— 于是静态里写死
+       那条示例公告会一直挂在页面上，像后台留了条没清的旧数据。 */
+    var nb = document.getElementById("noticebar");
+    if (nb) {
+      var hasNotice = !!(DATA && DATA.notice && String(DATA.notice).trim());
+      document.getElementById("noticeText").textContent = hasNotice ? DATA.notice : "";
+      nb.hidden = !hasNotice;
+    }
+    paint();
+  }
+
+  /* 点赞的点击（事件委托）。为什么挂在整个列表上而不是每张卡片上：
+     卡片是 <a href="post.html">，重绘一次就换一批新节点，
+     逐个绑监听会在第二次 paint() 之后全部失效 —— 静默失效，页面看着正常、按了没反应。
+     委托挂在不会被重绘的 list 上，重绘多少次都还有效。
+
+     两件事必须拦：preventDefault（不然顺着链点进帖子详情）
+     和 stopPropagation（图标在 <a> 里）。 */
+  document.getElementById("list").addEventListener("click", async function (e) {
+    var t = e.target;
+    while (t && t !== this && !(t.classList && t.classList.contains("pup"))) t = t.parentNode;
+    if (!t || t === this) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    var host = document.querySelector(".phone") || document.body;
+    var id = t.getAttribute("data-pid");
+    var base = parseInt((t.textContent || "").replace(/\D/g, ""), 10) || 0;
+    function paint(n, on) {
+      t.classList.toggle("on", on);
+      t.innerHTML = '<span class="svgi" data-ic="thumb" aria-hidden="true"></span> ' + n;
+    }
+
+    if (t.classList.contains("on")) {
+      YL.toast(host, "这条您赞过了");
+      return;
+    }
+
+    /* 先变样子再发请求：手指按下去就得有反应，等一个来回他会以为没按上、再按一次。 */
+    paint(base + 1, true);
+    var d = await YL.req("/api/v2/posts/" + encodeURIComponent(id) + "/up",
+                         { method: "POST", body: { viewer: viewerId() } });
+
+    if (d && !d.__err && typeof d.up_count === "number") {
+      /* 服务端是准的：用它校正。already 说明这台手机以前赞过（换过记录），
+         数字照样以服务端为准，不多不少。 */
+      paint(d.up_count, true);
+      try { YL_LS.set(likeKey(id), "1"); } catch (err) {}
+      YL.toast(host, d.already ? "这条您赞过了" : "赞上了，邻居那边能看见");
+    } else {
+      /* 没连上就把那一下退回去 —— 不许留在屏幕上骗他「赞好了」。
+         老人不会去核对，他会以为街坊已经看见了。 */
+      paint(base, false);
+      try { YL_LS.set(likeKey(id), "0"); } catch (err) {}
+      YL.toast(host, "网不好，没赞上，等会儿再点一次");
+    }
+  });
+
+  /* 切分段（2026-12-13 抽出来）：发完求助回来要直接落在「求助」那一段，
+     不能让他回社区看见「最新」就以为求助没发上、再发一遍。 */
+  function selectSeg(k) {
+    [].forEach.call(document.getElementById("feedtabs").children, function (x) {
+      x.setAttribute("aria-pressed", String(x.getAttribute("data-seg") === k));
+    });
+    SEG = k;
+    /* 2026-12-10：点分段等于「不搜了，回列表」。不清 KW 的话，
+       老人点了「社区24小时热榜」页面一动不动（paint 仍走搜索分支），会以为按钮坏了。 */
+    KW = "";
+  }
+
+  /* 分类横条 */
+  document.getElementById("feedtabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-seg]");
+    if (!b) return;
+    selectSeg(b.dataset.seg);
+    paint();
+  });
+
+  /* ── 范围与定位（2026-12-14 重做）─────────────────────────
+     用户三条：① 默认全国；②「本小区」按定位改叫本地地名
+     （在郑州金水区叫「金水区」，在上海陆家嘴叫「陆家嘴」）；
+     ③ 先申请位置权限、并显示当前定位，才谈得上「本区域」。
+
+     为什么地名是自己算的：浏览器只给经纬度，不给地名。要换地名就得调
+     第三方逆地理接口（要 key、要 https、还得把老人的坐标发出去）。
+     这里用一张内置点位表就近匹配，坐标不出手机；认不出就照实说
+     「只认到市」或「这片我认不出」，**绝不拿「本小区」蒙过去** ——
+     那等于把他看到的范围说成他住的地方。 */
+  var GEO_KEY = "ylzs_geo";
+  var CUR = "nation";        // 当前范围：nation / city / community
+
+  /* 点位表：片区(spot) → 区县(area) → 市(city)。
+     坐标是这一片的大致中心，只用来判断「离哪片近」，不当测绘用。 */
+  var SPOTS = [
+    /* 郑州（答辩现场多半在这片） */
+    { n: "二七广场", lv: "spot", city: "郑州市", prov: "河南省", lat: 34.7520, lng: 113.6654 },
+    { n: "金水区", lv: "area", city: "郑州市", prov: "河南省", lat: 34.8001, lng: 113.6605 },
+    { n: "二七区", lv: "area", city: "郑州市", prov: "河南省", lat: 34.7240, lng: 113.6395 },
+    { n: "中原区", lv: "area", city: "郑州市", prov: "河南省", lat: 34.7460, lng: 113.6117 },
+    { n: "管城回族区", lv: "area", city: "郑州市", prov: "河南省", lat: 34.7465, lng: 113.6773 },
+    { n: "惠济区", lv: "area", city: "郑州市", prov: "河南省", lat: 34.8671, lng: 113.6169 },
+    { n: "上街区", lv: "area", city: "郑州市", prov: "河南省", lat: 34.8027, lng: 113.3085 },
+    { n: "中牟县", lv: "area", city: "郑州市", prov: "河南省", lat: 34.7186, lng: 113.9762 },
+    { n: "新郑市", lv: "area", city: "郑州市", prov: "河南省", lat: 34.3955, lng: 113.7405 },
+    { n: "荥阳市", lv: "area", city: "郑州市", prov: "河南省", lat: 34.7875, lng: 113.3832 },
+    { n: "新密市", lv: "area", city: "郑州市", prov: "河南省", lat: 34.5396, lng: 113.3910 },
+    { n: "登封市", lv: "area", city: "郑州市", prov: "河南省", lat: 34.4595, lng: 113.0500 },
+    { n: "巩义市", lv: "area", city: "郑州市", prov: "河南省", lat: 34.7480, lng: 112.9823 },
+    /* 上海（用户举的陆家嘴） */
+    { n: "陆家嘴", lv: "spot", city: "上海市", prov: "上海市", lat: 31.2397, lng: 121.5036 },
+    { n: "人民广场", lv: "spot", city: "上海市", prov: "上海市", lat: 31.2331, lng: 121.4692 },
+    { n: "徐家汇", lv: "spot", city: "上海市", prov: "上海市", lat: 31.1940, lng: 121.4370 },
+    { n: "黄浦区", lv: "area", city: "上海市", prov: "上海市", lat: 31.2317, lng: 121.4846 },
+    { n: "徐汇区", lv: "area", city: "上海市", prov: "上海市", lat: 31.1882, lng: 121.4365 },
+    { n: "长宁区", lv: "area", city: "上海市", prov: "上海市", lat: 31.2204, lng: 121.4246 },
+    { n: "静安区", lv: "area", city: "上海市", prov: "上海市", lat: 31.2290, lng: 121.4482 },
+    { n: "普陀区", lv: "area", city: "上海市", prov: "上海市", lat: 31.2494, lng: 121.3946 },
+    { n: "虹口区", lv: "area", city: "上海市", prov: "上海市", lat: 31.2649, lng: 121.5050 },
+    { n: "杨浦区", lv: "area", city: "上海市", prov: "上海市", lat: 31.2595, lng: 121.5260 },
+    { n: "浦东新区", lv: "area", city: "上海市", prov: "上海市", lat: 31.2215, lng: 121.5447 },
+    { n: "闵行区", lv: "area", city: "上海市", prov: "上海市", lat: 31.1136, lng: 121.3817 },
+    /* 北京（万一去外地演示） */
+    { n: "天安门", lv: "spot", city: "北京市", prov: "北京市", lat: 39.9087, lng: 116.3975 },
+    { n: "东城区", lv: "area", city: "北京市", prov: "北京市", lat: 39.9283, lng: 116.4160 },
+    { n: "西城区", lv: "area", city: "北京市", prov: "北京市", lat: 39.9123, lng: 116.3660 },
+    { n: "朝阳区", lv: "area", city: "北京市", prov: "北京市", lat: 39.9215, lng: 116.4437 },
+    { n: "海淀区", lv: "area", city: "北京市", prov: "北京市", lat: 39.9593, lng: 116.2981 },
+    /* 市这一级：区县认不出时退到这儿，只说市 */
+    { n: "郑州市", lv: "city", city: "郑州市", prov: "河南省", lat: 34.7466, lng: 113.6254 },
+    { n: "上海市", lv: "city", city: "上海市", prov: "上海市", lat: 31.2304, lng: 121.4737 },
+    { n: "北京市", lv: "city", city: "北京市", prov: "北京市", lat: 39.9042, lng: 116.4074 }
+  ];
+
+  /* 两点相距多少公里。地球当球算，误差几米，判断「离哪片近」足够。 */
+  function kmBetween(a, b, c, d) {
+    var R = 6371, rad = Math.PI / 180;
+    var dLat = (c - a) * rad, dLng = (d - b) * rad;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(a * rad) * Math.cos(c * rad) *
+            Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
+  }
+
+  /* 就近认地名。三个半径是分开放的：
+     片区 1.8 公里（再大就把隔壁街道吃进来）、区县 6 公里、市 60 公里。
+     一级认不出就往下一级退，全认不出就返回 null（上面会照实说认不出）。 */
+  function matchSpot(lat, lng) {
+    var NEAR = { spot: 1.8, area: 6, city: 60 };
+    var order = ["spot", "area", "city"];
+    for (var oi = 0; oi < order.length; oi++) {
+      var lv = order[oi], best = null, bd = 1e9;
+      for (var i = 0; i < SPOTS.length; i++) {
+        if (SPOTS[i].lv !== lv) continue;
+        var d = kmBetween(lat, lng, SPOTS[i].lat, SPOTS[i].lng);
+        if (d < bd) { bd = d; best = SPOTS[i]; }
+      }
+      if (best && bd <= NEAR[lv]) {
+        return { label: best.n, city: best.city, prov: best.prov, lv: lv };
+      }
+    }
+    return null;
+  }
+
+  function geoNow() {
+    var g = null;
+    try { g = JSON.parse(localStorage.getItem(GEO_KEY) || "null"); } catch (e) { g = null; }
+    return (g && typeof g.lat === "number" && g.label && g.city) ? g : null;
+  }
+
+  /* 「本区域」那两颗按钮叫什么，全看有没有位置：
+       有区县 → 金水区 / 郑州市
+       只到市 → 郑州市 / 郑州市（两格一样时，下面那行说明为什么）
+       没位置 → 本区域 / 全市 */
+  function areaName(g) { return g ? (g.lv === "city" ? g.city : g.label) : "本区域"; }
+  function cityName(g) { return g ? g.city : "全市"; }
+
+  function paintRegion() {
+    var g = geoNow();
+    var bC = document.querySelector('#regions button[data-level="community"]');
+    var bCity = document.querySelector('#regions button[data-level="city"]');
+    var bN = document.querySelector('#regions button[data-level="nation"]');
+    bC.textContent = areaName(g);
+    bCity.textContent = cityName(g);
+    [bC, bCity, bN].forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-level") === CUR));
+    });
+    /* 顶栏那个名字跟着当前范围走。选的是全国就是「全国」，
+       选的是本区域就是地名 —— 不能一直挂着上一次的字。 */
+    document.getElementById("regionName").textContent =
+      CUR === "nation" ? "全国" : (CUR === "city" ? cityName(g) : areaName(g));
+
+    var line = document.getElementById("locLine");
+    if (!g) {
+      line.textContent = "还没定位。点下面「本区域」或「全市」，手机会问一次能不能知道您在哪儿。";
+      return;
+    }
+    var where = (g.prov === g.city ? g.prov : g.prov + g.city) +
+                (g.lv === "city" ? "" : g.label);
+    line.innerHTML = "当前定位：<b>" + where + "</b>。" +
+      (g.lv === "city"
+        ? "只认到市 —— 区县这一层我认不出，所以「本区域」和「全市」现在是同一个范围。"
+        : "按手机位置就近认的，不是精确测绘。");
+  }
+
+  function pick(lv) {
+    CUR = lv;
+    DATA = null;                       // 换范围先清空，避免旧数据闪一下
+    document.getElementById("sheetRegion").classList.remove("on");
+    paintRegion();
+    paint();
+    load(lv);
+  }
+
+  /* 申请一次位置。三类失败分开说，别都甩一句「定位失败」：
+     权限被拒他要会去设置里开；定位关着是另一件事；等超时又是另一件事。 */
+  var ASKING = false;
+  function askGeo(after) {
+    /* http 页面浏览器连弹框都不弹，直接拒 —— 先拦这一道，
+       省得他点了「允许」发现根本没弹过，再去设置里翻半天。 */
+    if (window.isSecureContext === false) {
+      YL.toast(document.querySelector(".phone"),
+        "这个网址是 http 的，手机不给位置。换成 https 那个网址再试。", 4200);
+      return;
+    }
+    if (!navigator.geolocation) {
+      YL.toast(document.querySelector(".phone"), "这浏览器不给位置，您先看全国的。", 3600);
+      return;
+    }
+    if (ASKING) return;
+    ASKING = true;
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true; ASKING = false;
+      YL.toast(document.querySelector(".phone"),
+        "等太久了，信号可能不好。先看全国的，过一会儿再试。", 3800);
+    }, 12000);
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (done) return;
+      done = true; ASKING = false; clearTimeout(timer);
+      var m = matchSpot(pos.coords.latitude, pos.coords.longitude);
+      if (!m) {
+        YL.toast(document.querySelector(".phone"),
+          "位置拿到了，可您那一片我认不出来。先看全国的，回头我把这块补上。", 4200);
+        return;
+      }
+      var g = { lat: pos.coords.latitude, lng: pos.coords.longitude,
+                label: m.label, city: m.city, prov: m.prov, lv: m.lv, at: Date.now() };
+      try { localStorage.setItem(GEO_KEY, JSON.stringify(g)); } catch (e) {}
+      paintRegion();
+      if (after) after(g);
+    }, function (err) {
+      if (done) return;
+      done = true; ASKING = false; clearTimeout(timer);
+      var c = err && err.code;
+      YL.toast(document.querySelector(".phone"),
+        c === 1 ? "您没让手机给位置。想按片看，在浏览器的「设置 → 网站设置 → 位置」里允许一次再来。"
+        : c === 2 ? "手机的定位关着（或者信号不好），打开再试一次。"
+        : "等太久了，信号可能不好。先看全国的。", 4600);
+    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+  }
+
+  /* 左上角范围键 → 弹层（每次打开先按当前定位把字摆对） */
+  document.getElementById("regionBtn").addEventListener("click", function () {
+    paintRegion();
+    document.getElementById("sheetRegion").classList.add("on");
+  });
+  document.getElementById("regionCancel").addEventListener("click", function () {
+    document.getElementById("sheetRegion").classList.remove("on");
+  });
+  document.getElementById("sheetRegion").addEventListener("click", function (e) {
+    if (e.target === this) { this.classList.remove("on"); return; }
+    var b = e.target.closest("button[data-level]");
+    if (!b) return;
+    var lv = b.getAttribute("data-level");
+    if (lv === "nation") { pick("nation"); return; }
+    /* 没位置就谈不上「本区域」：先去申请一次，拿到了再换范围。
+       不先偷偷换成全国 —— 他点的是「本区域」，得知道这一下成没成。 */
+    if (geoNow()) { pick(lv); return; }
+    askGeo(function () { pick(lv); });
+  });
+
+  /* 搜索（2026-12-13 改成整页）。
+     原来是一颗放大镜弹小窗（输入框 + 五个常用词 + 「找一找」），
+     老人还得先在弹窗和首页之间来回看；现在是整页：打一个字就出结果，
+     取消/返回都是「回社区」，回来看到的就是走之前那三段。 */
+  var searchPage = document.getElementById("searchPage");
+  var skw = document.getElementById("skw");
+  var SEARCH_PUSHED = false;      // 是否往历史里压过一条（见下面的 popstate）
+
+  /* 只关掉界面，不动历史。返回键和「取消」都走这里，再由「取消」补退历史。 */
+  function leaveSearch() {
+    searchPage.classList.remove("on");
+    KW = "";
+    skw.value = "";
+    try { skw.blur(); } catch (e) {}
+  }
+
+  function openSearch() {
+    searchPage.classList.add("on");
+    skw.value = KW;
+    renderResults();
+    /* 压一条历史记录（2026-12-13）：页面上的「取消 / 返回」拦不到手机系统返回键，
+       不压这一条，老人一按返回就被弹回上一页 —— 社区也跟着没了。
+       压了之后，返回键是「关掉搜索」，符合他心里的账。 */
+    if (!SEARCH_PUSHED) {
+      try { history.pushState({ ylzs: "search" }, ""); SEARCH_PUSHED = true; } catch (e) {}
+    }
+    /* 焦点自动落在框里：老人不需要先「点一下输入框」这一步。
+       键盘是异步弹的，晚 120ms 再要焦点，不然在安卓上会被立刻收回去。 */
+    setTimeout(function () { try { skw.focus(); } catch (e) {} }, 120);
+  }
+
+  function closeSearch() {
+    leaveSearch();
+    /* 把压进去的那一条退掉，否则他下次按返回要先「空退」一次才有反应（像卡住） */
+    if (SEARCH_PUSHED) {
+      SEARCH_PUSHED = false;
+      try { history.back(); } catch (e) {}
+    }
+  }
+
+  /* 系统返回键：浏览器会先派这个事件。已经在搜索页就只关搜索页，不再往下退。 */
+  window.addEventListener("popstate", function () {
+    if (!searchPage.classList.contains("on")) return;
+    SEARCH_PUSHED = false;
+    leaveSearch();
+  });
+
+  document.getElementById("searchBtn").addEventListener("click", openSearch);
+  document.getElementById("searchCancel").addEventListener("click", closeSearch);
+  document.getElementById("searchBack").addEventListener("click", closeSearch);
+
+  /* 一边打一边出结果。老人打字慢，多一步「按找一找」他常常漏掉；
+     打第一个字就出，见着有结果，他就知道自己打对了。 */
+  skw.addEventListener("input", function () {
+    KW = (skw.value || "").trim();
+    renderResults();
+  });
+  skw.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      KW = (skw.value || "").trim();
+      renderResults();
+      try { skw.blur(); } catch (err) {}   // 收键盘，让他先看结果
+    } else if (e.key === "Escape") {
+      closeSearch();
+    }
+  });
+
+  /* 两个页签：换排法，不换结果集。按浏览排要说清「看的人多的在前」，
+     不然他会以为搜出来的和刚才不一样。 */
+  document.getElementById("stabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-sort]");
+    if (!b) return;
+    SORT = b.dataset.sort === "view" ? "view" : "time";
+    Array.prototype.forEach.call(this.querySelectorAll("button[data-sort]"), function (x) {
+      x.setAttribute("aria-pressed", String(x === b));
+    });
+    renderResults();
+  });
+
+  /* 发帖（2026-12-10 重做）：右下角「＋」直接进整页编辑。
+     旧路径是弹层里说一句话就发，发不了图、没有标题、不能预览 —— 用户真机否掉了。
+     真正的发布逻辑在 post-new.html；这一页只负责放行和回来时报一句。 */
+  document.getElementById("newPost").addEventListener("click", function () {
+    location.href = "post-new.html";
+  });
+
+  /* 从编辑页发完回来：/community.html?posted=1（求助是 ?posted=help）
+     2026-12-10 起审核改成发帖当场做（脏话当场拦下，过了就直接上社区），
+     所以这里直接说「发出去了」，不再说「我们看一眼、最晚明天」——
+     那句话在人工队列取消之后就成了空头承诺。
+     2026-12-13：求助帖回来说的是另一句话，并且直接把分段切到「求助」——
+     他刚发的那条就在那儿，看得见才算发出去了。 */
+  var _posted = new URLSearchParams(location.search).get("posted");
+  if (_posted === "1" || _posted === "help") {
+    if (_posted === "help") selectSeg("pending");
+    setTimeout(function () {
+      YL.toast(document.querySelector(".phone"),
+               _posted === "help"
+                 ? "求助挂上去了，就在「求助」这一段里。事办完了，点开那条，底下有「这件事解决了」。"
+                 : "帖子发出去了，社区里现在就能看见。",
+               _posted === "help" ? 4200 : 3000);
+    }, 300);
+  }
+
+  /* 从编辑页「存着」回来：/community.html?saved=1（2026-12-12）
+     原来存草稿是「先存后问」，老人点空了也能存上，却一个字回执都没有 ——
+     他没法确认到底存没存。现在点「存着」才存，存完在这儿给一句，
+     告诉他下次在哪儿接着写。存不进去（?savefail=1）也必须说，
+     不能静默失败。 */
+  var _save = new URLSearchParams(location.search).get("saved");
+  if (_save === "1") {
+    setTimeout(function () {
+      YL.toast(document.querySelector(".phone"), "给您存着了。下次点右下角「＋」，接着写。", 3500);
+    }, 300);
+  } else if (new URLSearchParams(location.search).get("savefail") === "1") {
+    setTimeout(function () {
+      YL.toast(document.querySelector(".phone"), "这次没存上（手机空间不够）。您先别退，写完直接发。", 4000);
+    }, 300);
+  }
+
+  paintRegion();     /* 先把左上角那颗字摆对（有缓存定位就直接显示地名） */
+  paint();
+  load(CUR);
+
+  /* 只给 deploy/check_ui.js 用（2026-12-14）：
+     「按坐标认地名」是纯计算，必须能单独验 —— 靠界面猜的话，
+     真实坐标一旦落到表外，界面上看着只是「没定位」，看不出认错。 */
+  window.__ylzsGeo = { spots: SPOTS, match: matchSpot, km: kmBetween };
+
+  /* 回社区这一下顺手查一次自己帖子的审核结果（2026-12-10）。
+     老人发完帖第一件事就是回这里看，通过的消息该在这儿碰见他，
+     而不是非得再进一趟「我的」。跟 `?posted=1` 那句 toast 错开 900ms，
+     否则两条话叠在同一处，只看得见后一条。 */
+  setTimeout(function () {
+    if (window.YL && YL.reviewWatch) YL.reviewWatch();
+  }, 900);
+})();
+</script>
+<footer style="display:none">银龄智声</footer>
+</body>
+</html>

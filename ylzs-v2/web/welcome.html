@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>欢迎 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+  /* 已经填过称呼的人不再看这一页（2026-11-24）。
+     放在 head 里跑，避免先闪一下欢迎页再跳走。
+     ?reset=1 可以强制看一遍 —— 截图和演示要用。 */
+  (function () {
+    try {
+      var q = location.search;
+      if (q.indexOf("reset=1") >= 0) return;
+      if ((localStorage.getItem("ylzs_callme") || "").trim()) {
+        location.replace("chat.html" + (window.YL_V ? "?v=" + window.YL_V : ""));
+      }
+    } catch (e) {}
+  })();
+</script>
+<style>
+  /* 首次欢迎页（2026-11-24 新建）
+     这一页只问一件事：怎么称呼您。
+     用户的要求逐条落在这里：
+       · 一句「感谢您选择了我们」+「您希望我们怎么称呼您」—— 大字，两行
+       · 小智的默认语音把这句话念出来（语音不可用就在页面上写一句实话）
+       · 输入框里是一句**棕色**提示「请点击此处进行输入」
+       · 点输入框、写下称呼、按确认
+       · 播报「欢迎（称呼）的到来」，然后进主 AI 页
+
+     不放头像动效、不放进度条、不放「跳过」在显眼处：
+     这是老人第一次看见这个产品，屏幕上多一样东西就多一次犹豫。 */
+  .wel {
+    justify-content: center;
+    gap: 0;
+    padding: 24px 20px 20px;
+  }
+  .wel .face {
+    width: 132px; height: 132px;
+    margin: 0 auto 18px;
+  }
+  .wel .face svg { width: 100%; height: 100%; display: block; }
+  .wel .thx {
+    margin: 0;
+    text-align: center;
+    font-size: var(--fs-lg);
+    font-weight: 800;
+    line-height: 1.4;
+  }
+  .wel .ask {
+    margin: 12px 0 0;
+    text-align: center;
+    font-size: var(--fs-xl);
+    font-weight: 800;
+    line-height: 1.35;
+  }
+  /* 输入框：字号给到 lg，高度 78 —— 老人手抖，框小了写不进去。
+     边框 2px 暖墨，和内页的纸卡片是一套。 */
+  .wel .field { display: block; margin: 26px 0 0; }
+  .wel input {
+    display: block;
+    width: 100%;
+    min-height: 78px;
+    padding: 0 18px;
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    text-align: center;
+    box-shadow: inset 0 3px 0 var(--bg-2);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .wel input:focus {
+    outline: none;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 4px var(--brand-soft);
+  }
+  /* 棕色提示（用户点名要的颜色）。
+     用 --brand 的深一档 #7a4a2c：对纸底约 8:1，老人看得清；
+     又确实是棕色，不是灰 —— 灰提示在老人眼里等于「这儿不用管」。 */
+  .wel input::placeholder {
+    color: #7a4a2c;
+    opacity: 1;
+    font-weight: 700;
+    font-size: var(--fs-base);
+  }
+  .wel .eg {
+    margin: 10px 0 0;
+    text-align: center;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: #7a4a2c;
+    line-height: 1.5;
+  }
+  .wel .ok { margin-top: 22px; min-height: 80px; font-size: var(--fs-lg); }
+  .wel .skip {
+    display: block;
+    width: 100%;
+    min-height: 58px;
+    margin-top: 12px;
+    border: none;
+    background: transparent;
+    color: var(--ink-3);
+    font-family: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  /* 语音不可用时的一句实话。不弹窗、不挡住输入框。 */
+  .wel .nospeak {
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: var(--fs-sm);
+    color: var(--ink-3);
+    line-height: 1.5;
+  }
+  .wel .nospeak[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <main class="page wel">
+    <div class="face" id="face" aria-hidden="true"></div>
+
+    <p class="thx">感谢您选择了我们</p>
+    <!-- 问句显式断成两行（2026-11-24 截图发现）：不写 <br> 时，
+         440 宽下会断成「您希望我们怎么称呼」+「您？」，一个「您？」单独一行，
+         看着像排版坏了。 -->
+    <p class="ask">您希望我们<br>怎么称呼您？</p>
+
+    <label class="field">
+      <input id="cm" type="text" maxlength="8" autocomplete="off"
+             enterkeyhint="done" placeholder="请点击此处进行输入">
+    </label>
+    <p class="eg">比如：桂兰、张阿姨、老李</p>
+
+    <button class="btn primary ok" id="ok" type="button">就这么叫我</button>
+    <button class="skip" id="skip" type="button">先不填，叫我一声就行</button>
+    <p class="nospeak" id="nospeak" hidden>这台手机不能朗读，字都写在屏幕上了。</p>
+  </main>
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  var input = document.getElementById("cm");
+  var okBtn = document.getElementById("ok");
+  var skipBtn = document.getElementById("skip");
+  var nospeak = document.getElementById("nospeak");
+  var done = false;
+
+  // 小智的脸：全站唯一一份，别在这里另画一张
+  var face = document.getElementById("face");
+  if (window.YL && YL.FACE_AI) face.innerHTML = YL.FACE_AI;
+
+  function canSpeak() {
+    try { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+    catch (e) { return false; }
+  }
+  /* 微信内置浏览器（X5 内核）是另一回事（2026-11-24 手机实测）：
+     window.speechSynthesis 这个对象在，检测全过，speak() 也不报错，
+     但**一个音都不出** —— 用户看到的是一屏大字 + 一句灰提示，没有声音。
+     能力检测抓不到这种情况，只能认 UA。
+     光说「念不出来」没有用，得告诉他怎么才能听见：
+     微信右上角「•••」→「在浏览器打开」，换到系统浏览器就有声了。 */
+  function inWx() {
+    return /MicroMessenger/i.test(navigator.userAgent || "");
+  }
+  if (!canSpeak()) {
+    nospeak.hidden = false;
+    nospeak.textContent = "这台手机不能朗读，字都写在屏幕上了。";
+  } else if (inWx()) {
+    nospeak.hidden = false;
+    nospeak.innerHTML = "微信里念不出声。点右上角「•••」，选「在浏览器打开」，就能听见了。";
+  }
+
+  /* 进页面就念这一句。浏览器对「没点过屏幕就自动出声」有各自的脾气：
+     有的直接静音，有的等第一次触摸。所以输入框上第一次点击时再补念一次 ——
+     补念前先看这两句是不是已经念过，别让老人听见两遍。 */
+  var ASK = "感谢您选择了我们。您希望我们怎么称呼您？";
+  var spoke = false;
+  function speakAsk() {
+    if (spoke || !canSpeak()) return;
+    spoke = true;
+    YL.speak(ASK, {});
+  }
+  setTimeout(speakAsk, 500);
+  input.addEventListener("focus", speakAsk, { once: true });
+
+  /* 称呼只留汉字、字母和数字，砍到 8 个字。
+     老人可能顺手写「叫我桂兰吧」，「吧」留着念出来会怪。 */
+  function tidy(s) {
+    s = String(s || "").replace(/[\s，。、,.!！?？~～]+/g, "");
+    s = s.replace(/^(叫我|就叫我|称呼我|你可以叫我|您就叫我)/, "");
+    s = s.replace(/(吧|就行|就好|就可以了)$/, "");
+    return s.slice(0, 8);
+  }
+
+  function finish(name) {
+    if (done) return;
+    done = true;
+    var who = tidy(name) || "您";
+    try { localStorage.setItem("ylzs_callme", who); } catch (e) {}
+    /* 小包那边的称呼是同一个事：老人说「叫我桂兰」，小包也该叫桂兰。
+       还没领养就写不进去（write 会建空壳），所以先问一句有没有领养。 */
+    try {
+      if (window.YL && YL.elf && YL.elf.adopted && YL.elf.adopted()) {
+        YL.elf.write({ callMe: who });
+      }
+    } catch (e) {}
+
+    var hi = "欢迎" + who + "的到来。";
+    document.querySelector(".ask").textContent = hi;
+
+    function go() {
+      location.replace("chat.html?welcome=1" + (window.YL_V ? "&v=" + window.YL_V : ""));
+    }
+    // 念完再走；念不出来（或被系统静音）也走，3 秒兜底
+    if (canSpeak()) {
+      YL.speak(hi, { onend: go });
+      setTimeout(go, 3000);
+    } else {
+      setTimeout(go, 900);
+    }
+  }
+
+  okBtn.addEventListener("click", function () { finish(input.value); });
+  skipBtn.addEventListener("click", function () { finish(""); });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); finish(input.value); }
+  });
+})();
+</script>
+</body>
+</html>

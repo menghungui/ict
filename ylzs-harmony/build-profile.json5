@@ -1,0 +1,50 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\绿柳\\.ohos\\config\\default_ylzs-harmony_kNBwmAgiAkWjBl1ps-9SIg74bx1JzUHDqGcfSNxZ5s0=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B3A2ED91584F6245629F320C675A95A705B834D0228DC758CC1D2C21DC201C52428813C28221FF1",
+          "profile": "C:\\Users\\绿柳\\.ohos\\config\\default_ylzs-harmony_kNBwmAgiAkWjBl1ps-9SIg74bx1JzUHDqGcfSNxZ5s0=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\绿柳\\.ohos\\config\\default_ylzs-harmony_kNBwmAgiAkWjBl1ps-9SIg74bx1JzUHDqGcfSNxZ5s0=.p12",
+          "storePassword": "0000001BD965C00D7D0ED47E38F82F802A57E115353AC6B427BB4BC7272AF6F873412A9B7A3852A83BF2C6"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "targetSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

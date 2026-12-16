@@ -1,0 +1,10 @@
+{
+  "modelVersion": "5.0.5",
+  "name": "ylzs-harmony",
+  "version": "1.0.0",
+  "description": "小智陪同 Demo",
+  "main": "",
+  "author": "",
+  "license": "Apache-2.0",
+  "dependencies": {}
+}

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>投诉台 · 银龄智声（内部）</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 投诉台：给做产品的人自己看的，不是给老人看的
+     ------------------------------------------------
+     用户 2026-11-24 第③条：「真正的去收集导致老人不满的原因，以便后续优化产品」。
+     complaint.html 是出口，这一页是出口的另一头 —— 没人接的出口不叫出口。
+
+     三条纪律
+     --------
+     1. **不预置口令**。口令只从服务器 .env 的 OPS_TOKEN 读，没配就是没开。
+        预置一个 admin 之类的东西，等于门上挂把钥匙。
+     2. **不美化数据**。老人的原话照录，多难听都照录。
+        我们看的是自己哪儿做错了，不是看自己做得怎么样。
+     3. **空列表不说「暂无数据」**。「暂无数据」是数据库的词，不是人话；
+        而且没人提意见不等于我们没问题 —— 也可能他已经懒得说了。
+
+     布局按电脑屏做（这一页运营在电脑上开），但字号不缩：
+     看这页的人熬到半夜，眼睛和老人一样会花。 */
+
+  body {
+    background: var(--bg);
+    /* 内容不满一屏时，别让 html 那层更深的纸色从底下露出来，
+       看着像页面被截断了。 */
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 980px; margin: 0 auto; padding: 28px 20px 60px;
+    color: var(--ink); font-size: var(--fs-base); line-height: 1.7;
+  }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: .5px; }
+  .sub { color: var(--ink-3); font-size: var(--fs-sm); margin: 0 0 22px; line-height: 1.7; }
+
+  .gate {
+    background: var(--card); border: 2px solid var(--line); border-radius: 18px;
+    padding: 22px; max-width: 460px;
+  }
+  .gate label { display: block; font-weight: 800; margin-bottom: 10px; }
+  .row { display: flex; gap: 10px; }
+  .row input {
+    flex: 1 1 auto; min-width: 0; height: 56px; padding: 0 14px;
+    font: inherit; font-size: var(--fs-base); color: var(--ink);
+    background: var(--bg); border: 2px solid var(--line-2); border-radius: 12px;
+  }
+  .row input:focus { outline: 3px solid var(--line-2); outline-offset: 1px; }
+  .row button {
+    flex: 0 0 auto; height: 56px; padding: 0 24px; font: inherit; font-weight: 800;
+    font-size: var(--fs-base); color: var(--card); background: var(--ink);
+    border: 2px solid var(--ink); border-radius: 12px; cursor: pointer;
+  }
+  .hint { margin: 12px 0 0; font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.7; }
+  .hint.bad { color: #a5321f; font-weight: 700; }
+
+  .bar { display: flex; align-items: baseline; gap: 14px; margin: 0 0 14px; flex-wrap: wrap; }
+  .bar .n { font-weight: 800; font-size: 22px; }
+  .bar .gap { flex: 1 1 auto; }
+  .bar button {
+    font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 10px 16px;
+    border: 2px solid var(--line-2); border-radius: 999px;
+    background: transparent; color: var(--ink); cursor: pointer;
+  }
+
+  .item {
+    background: var(--card); border: 2px solid var(--line); border-radius: 16px;
+    padding: 16px 18px; margin-bottom: 12px;
+  }
+  .item.done { border-color: var(--line-3); background: var(--bg-2); }
+  .item.done .txt { opacity: .72; }
+  .meta {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline;
+    font-size: var(--fs-sm); color: var(--ink-3); margin-bottom: 8px;
+  }
+  .meta .k { font-weight: 800; color: var(--ink-2); }
+  .txt { font-size: var(--fs-base); line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+  .txt.quiet { color: var(--ink-3); font-style: normal; }
+  .foot2 { margin-top: 10px; display: flex; gap: 10px; align-items: center; }
+  .ok {
+    font: inherit; font-size: var(--fs-sm); font-weight: 700; padding: 9px 16px;
+    border: 2px solid var(--line); border-radius: 999px;
+    background: var(--bg); color: var(--ink); cursor: pointer;
+  }
+  .ok[disabled] { opacity: .55; cursor: default; }
+  .stamp { font-size: var(--fs-sm); color: var(--ink-3); }
+
+  .empty {
+    border: 2px dashed var(--line-3); border-radius: 16px; padding: 26px 20px;
+    color: var(--ink-3); line-height: 1.8;
+  }
+  .empty b { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>投诉台</h1>
+  <p class="sub">
+    老人说「哪儿不痛快」的原话，全在这儿，一个字没改。<br>
+    只有拿着口令的人能看 —— 这些是别人家里的事。
+  </p>
+
+  <section class="gate" id="gate">
+    <label for="tk">口令</label>
+    <div class="row">
+      <input id="tk" type="password" autocomplete="current-password" placeholder="服务器上设的那串">
+      <button id="go" type="button">进去</button>
+    </div>
+    <p class="hint" id="ghint">
+      口令写在服务器的 <code>.env</code> 里，一行 <code>OPS_TOKEN=你们自己定的</code>。
+      这儿没有默认口令，也没有「忘记密码」—— 忘了就去服务器上改那一行。
+    </p>
+  </section>
+
+  <section id="panel" hidden>
+    <div class="bar">
+      <span class="n" id="count">0 条</span>
+      <span class="stamp" id="when"></span>
+      <span class="gap"></span>
+      <button id="again" type="button">刷新</button>
+      <button id="quit" type="button">退出</button>
+    </div>
+    <div id="list"></div>
+  </section>
+
+</div>
+
+<!-- 不引 app.js：这一页不面向老人，用不上语音、字号切换、
+     家庭码那套。少一个脚本，就少一处「在后台页里点出老人界面」的可能。 -->
+<script>
+(function () {
+  /* 口令放 sessionStorage 不放 localStorage：
+     关掉标签页就没了。共用一台电脑的时候，这个差别很实在。 */
+  var KEY = "yl_ops";
+  var gate = document.getElementById("gate");
+  var panel = document.getElementById("panel");
+  var list = document.getElementById("list");
+  var ghint = document.getElementById("ghint");
+  var tkIn = document.getElementById("tk");
+
+  function tk() { return sessionStorage.getItem(KEY) || ""; }
+
+  function say(msg, bad) {
+    ghint.textContent = msg;
+    ghint.className = "hint" + (bad ? " bad" : "");
+  }
+
+  function api(path, opt) {
+    opt = opt || {};
+    var h = { "X-Ops-Token": tk() };
+    if (opt.body) h["Content-Type"] = "application/json";
+    return fetch(path, {
+      method: opt.method || "GET",
+      headers: h,
+      body: opt.body ? JSON.stringify(opt.body) : undefined
+    }).then(function (r) {
+      /* 503 = 服务器压根没开这个后台，403 = 口令不对。
+         这两种要分开说，不然会让人以为是自己打错了。 */
+      if (r.status === 503) return { __why: "server" };
+      if (r.status === 403) return { __why: "token" };
+      if (!r.ok) return { __why: "http" };
+      return r.json();
+    }).catch(function () { return { __why: "net" }; });
+  }
+
+  function fail(w) {
+    if (w === "server") {
+      say("服务器上没开这个后台。在服务器的 .env 里加一行 OPS_TOKEN=你们定的口令，再重启 8011。", true);
+    } else if (w === "token") {
+      say("口令不对。再想一遍 —— 注意别把空格也粘进去。", true);
+    } else if (w === "net") {
+      say("连不上服务器。先看 8011 还在不在跑。", true);
+    } else {
+      say("服务器回了个看不懂的东西，稍后再试。", true);
+    }
+    panel.hidden = true;
+    gate.hidden = false;
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /* 后端给的是 2026-11-24T10:44:09。那个 T 是给机器看的，
+     人看时间不用秒，也不该看见 T。 */
+  function when(s) {
+    return String(s || "").replace("T", " ").slice(0, 16);
+  }
+
+  function item(x) {
+    var done = Number(x.handled) === 1;
+    var d = document.createElement("div");
+    d.className = "item" + (done ? " done" : "");
+    d.innerHTML =
+      '<div class="meta">' +
+        '<span class="k">' + esc(x.kind || "没点格子") + '</span>' +
+        '<span>' + esc(when(x.at)) + '</span>' +
+        (x.code ? '<span>家庭码 ' + esc(x.code) + '</span>' : '') +
+        (x.contact ? '<span>留了 ' + esc(x.contact) + '</span>' : '') +
+      '</div>' +
+      (x.text
+        ? '<div class="txt">' + esc(x.text) + '</div>'
+        : '<div class="txt quiet">（只点了格子，没写字）</div>') +
+      '<div class="foot2">' +
+        (done
+          ? '<span class="stamp">回过了</span>'
+          : '<button class="ok" type="button">回过访了</button>') +
+      '</div>';
+
+    var b = d.querySelector(".ok");
+    if (b) {
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        b.textContent = "记上…";
+        api("/api/v2/complaint/" + encodeURIComponent(x.id) + "/done", { method: "POST" })
+          .then(function (r) {
+            if (r && r.ok) {
+              d.className = "item done";
+              b.outerHTML = '<span class="stamp">回过了</span>';
+            } else {
+              b.disabled = false;
+              b.textContent = "回过访了";
+            }
+          });
+      });
+    }
+    return d;
+  }
+
+  function draw(items) {
+    list.innerHTML = "";
+    if (!items.length) {
+      var e = document.createElement("div");
+      e.className = "empty";
+      e.innerHTML = "<b>这两天没人提意见。</b><br>" +
+        "这话不能当成「我们没问题」。老人不说，常常是觉得说了也没用。<br>" +
+        "真要看态度，去问那几位用过的人 —— 当面问，比等他们点格子管用。";
+      list.appendChild(e);
+      return;
+    }
+    items.forEach(function (x) { list.appendChild(item(x)); });
+    document.getElementById("count").textContent = items.length + " 条";
+    var left = items.filter(function (x) { return Number(x.handled) !== 1; }).length;
+    document.getElementById("when").textContent =
+      left ? ("还有 " + left + " 条没回过") : "都回过了";
+  }
+
+  function load() {
+    if (!tk()) { gate.hidden = false; panel.hidden = true; return; }
+    api("/api/v2/complaint").then(function (r) {
+      if (!r || r.__why) { fail(r && r.__why); return; }
+      gate.hidden = true;
+      panel.hidden = false;
+      draw((r.items || []).slice());
+    });
+  }
+
+  document.getElementById("go").addEventListener("click", function () {
+    var v = (tkIn.value || "").trim();
+    if (!v) { say("口令是空的。", true); tkIn.focus(); return; }
+    sessionStorage.setItem(KEY, v);
+    say("正在看…");
+    load();
+  });
+
+  tkIn.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") document.getElementById("go").click();
+  });
+
+  document.getElementById("again").addEventListener("click", load);
+  document.getElementById("quit").addEventListener("click", function () {
+    sessionStorage.removeItem(KEY);
+    tkIn.value = "";
+    panel.hidden = true;
+    gate.hidden = false;
+    say("退了。");
+  });
+
+  load();
+  if (!tk()) tkIn.focus();
+})();
+</script>
+</body>
+</html>

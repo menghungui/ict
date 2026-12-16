@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>家里人看这条 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 家属页。这一页是给「不在老人身边的人」看的，所以排版跟老人端相反：
+     字可以小一档，但每条必须把「什么时候、为什么、原话」三样一次说清 ——
+     家属要判断的是「要不要现在回去一趟」，缺一样都判断不了。
+
+     为什么没有登录：老人记不住密码，而这件事不能卡在验证码上。
+     认码不认人，六位数字，老人手机上「我的 → 家人看这条」里就有。
+     代价是码可能被猜到 —— 所以这里只放「老人自己说过的话」，
+     不放位置、不放通讯录、不放任何能定位他的东西。 */
+
+  .lead { font-size: var(--fs-base); line-height: 1.75; margin: 2px 0 10px; }
+  .lead b { font-weight: 800; }
+
+  .coderow { display: flex; gap: 10px; align-items: stretch; }
+  .coderow input {
+    /* width:auto 和 min-width 这两句是必须的（2026-11-24 截图实测）：
+       不写的话输入框被右边那颗键压成一条两像素的竖线 —— 老人根本找不到
+       在哪儿输码。原因是 .btn 在别处带了 width:100%，同权重下把 flex 撑满。 */
+    flex: 1 1 auto; width: auto; min-width: 110px; min-height: 58px;
+    font: inherit; font-size: var(--fs-lg); font-weight: 800; letter-spacing: 4px;
+    text-align: center; border-radius: 14px;
+    border: 2px solid var(--line-2); background: var(--card); color: var(--ink);
+  }
+  .coderow .btn { flex: 0 0 auto; width: auto; min-height: 58px; padding: 0 22px; }
+
+  .nitem { padding: 16px 2px; border-bottom: 1px solid var(--line); }
+  .nitem:last-child { border-bottom: none; }
+  .nhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  /* 2026-12-05：var(--soft) 是不存在的变量，这条底色一直没生效（标签成了透明）。
+     换成真有的 --brand-soft（浅橘底，本来就是给这种小色块用的）。 */
+  .ntag {
+    font-size: var(--fs-sm); font-weight: 800; color: var(--ink);
+    background: var(--brand-soft); border-radius: 999px; padding: 3px 12px;
+  }
+  .ntime { font-size: var(--fs-sm); color: var(--ink-3); }
+  .nword {
+    margin-top: 8px; font-size: var(--fs-base); line-height: 1.7;
+    color: var(--ink); word-break: break-word;
+  }
+  .nword .q { color: var(--ink-2); }
+  .empty { color: var(--ink-2); line-height: 1.7; padding: 6px 2px; }
+  .foot { margin: 14px 2px 0; font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.75; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>家里人看这条</h1>
+    <button class="iconbtn ghost" tabindex="-1" aria-hidden="true">…</button>
+  </header>
+
+  <main class="page">
+
+    <div class="card">
+      <p class="lead">
+        这是老人手机上<b>留给家里人的几句话</b>。<br>
+        码在他手机「我的 → 家人看这条」里，六位数字。
+      </p>
+      <div class="coderow">
+        <input id="code" type="tel" inputmode="numeric" maxlength="6"
+               placeholder="六位数字" aria-label="家庭码">
+        <button class="btn" id="go" type="button">看一下</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" style="margin:0 0 4px">留的话</div>
+      <div id="list">
+        <div class="empty">输入码，看看有没有。</div>
+      </div>
+    </div>
+
+    <div class="foot">
+      这些是老人自己在对话里说的事 —— 不是定位，不是监听，我们看不到他在哪儿。<br>
+      他愿意说，才有这一条；他不说，这里就是空的。
+    </div>
+
+  </main>
+
+  <nav class="tabbar">
+    <a href="community.html?v=__V__"><span class="k">🏘</span>社区</a>
+    <a href="chat.html?v=__V__"><span class="k">💬</span>小智</a>
+    <a href="me.html?v=__V__" aria-current="page"><span class="k">👤</span>我的</a>
+  </nav>
+
+</div>
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  var list = document.getElementById("list");
+  var inp = document.getElementById("code");
+
+  /* 原因标签：后端存的是规则名（cult_stop_med 这种），
+     家属看不懂，翻译成一句人话。宁可写得笨一点，也别写成工单标题。 */
+  var WHY = {
+    cult_stop_med: "说要停药",
+    cult_money: "要往外拿钱",
+    cult_leave: "要出远门",
+    cult_cut: "跟家里闹翻了",
+    tell_family: "他说想告诉你们",
+    "急症": "身上不舒服",
+    talk: "说了件事"
+  };
+
+  function when(it) {
+    var s = it.at || it.created_at || "";
+    if (!s) return "";
+    var t = new Date(s);
+    if (isNaN(t.getTime())) return "";
+    var now = new Date();
+    var hh = ("0" + t.getHours()).slice(-2);
+    var mm = ("0" + t.getMinutes()).slice(-2);
+    if (t.toDateString() === now.toDateString()) return "今天 " + hh + ":" + mm;
+    var y = new Date(now.getTime() - 86400000);
+    if (t.toDateString() === y.toDateString()) return "昨天 " + hh + ":" + mm;
+    return (t.getMonth() + 1) + " 月 " + t.getDate() + " 日 " + hh + ":" + mm;
+  }
+
+  function item(it) {
+    var w = document.createElement("div");
+    w.className = "nitem";
+
+    var head = document.createElement("div");
+    head.className = "nhead";
+    var tag = document.createElement("span");
+    tag.className = "ntag";
+    tag.textContent = WHY[it.kind] || "说了件事";
+    head.appendChild(tag);
+    var t = when(it);
+    if (t) {
+      var tm = document.createElement("span");
+      tm.className = "ntime";
+      tm.textContent = t;
+      head.appendChild(tm);
+    }
+    w.appendChild(head);
+
+    if (it.snippet) {
+      var q = document.createElement("div");
+      q.className = "nword";
+      var lb = document.createElement("span");
+      lb.className = "q";
+      lb.textContent = "他当时说：";
+      q.appendChild(lb);
+      q.appendChild(document.createTextNode("「" + it.snippet + "」"));
+      w.appendChild(q);
+    }
+    return w;
+  }
+
+  async function load(c) {
+    list.innerHTML = '<div class="empty">正在看…</div>';
+    var d = await YL.req("/api/v2/notify?code=" + encodeURIComponent(c));
+    if (!d || d.__err) {
+      /* 连不上就说连不上，不能说「没有」—— 家属会以为老人什么都没说，性质完全相反 */
+      list.innerHTML = '<div class="empty">这会儿没连上，看不了。过一会儿再试。</div>';
+      return;
+    }
+    var items = d.items || [];
+    if (!items.length) {
+      list.innerHTML = '<div class="empty">这个码底下还没有留的话。' +
+                       '要么码不对，要么他还没说过什么。</div>';
+      return;
+    }
+    list.innerHTML = "";
+    items.forEach(function (it) { list.appendChild(item(it)); });
+  }
+
+  document.getElementById("go").addEventListener("click", function () {
+    var c = (inp.value || "").replace(/\D/g, "");
+    if (c.length !== 6) { YL.toast(document.querySelector(".phone"), "六位数字"); return; }
+    /* 记住这次输的码，下次打开不用再输 —— 家属不是天天来，忘性比老人还大 */
+    try { YL_LS.set("ylzs_fam_code", c); } catch (e) {}
+    load(c);
+  });
+
+  inp.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") document.getElementById("go").click();
+  });
+
+  document.getElementById("back").addEventListener("click", function () {
+    history.length > 1 ? history.back() : (location.href = "me.html");
+  });
+
+  /* 老人本人打开这一页时，码是现成的 —— 家属在自己手机上打开才需要输。 */
+  var mine = (window.YL && YL.famCode) ? YL.famCode() : "";
+  if (mine) { inp.value = mine; load(mine); }
+})();
+</script>
+</body>
+</html>

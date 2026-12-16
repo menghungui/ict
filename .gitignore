@@ -1,0 +1,32 @@
+# 密钥与本地配置，绝不提交
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 依赖与构建产物
+node_modules/
+**/build/
+**/.hvigor/
+**/.idea/
+**/oh_modules/
+**/__pycache__/
+**/shots/
+**/*.tar.gz
+**/*.pem
+**/*.key
+
+# 运行时数据
+**/v2api/data/
+**/deploy/_sshhome/
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

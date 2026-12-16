@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>打电话 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  .page { padding: 12px 14px 24px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* 号码区：老人看不清小字，号码一律 40px 起 */
+  .screen {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 14px; text-align: center; min-height: 96px;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  }
+  .screen .num { font-size: 40px; font-weight: 800; letter-spacing: 2px; word-break: break-all; }
+  .screen .num.ph { color: var(--ink-3); font-size: var(--fs-base); font-weight: 600; letter-spacing: 0; }
+  .screen .st { font-size: var(--fs-sm); color: var(--ink-2); }
+
+  /* 数字键盘 3×4：每格 64px 起，格间 10px，拇指点不误触 */
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pad button {
+    min-height: 68px; border-radius: 16px; border: 2px solid var(--line-2);
+    background: var(--card); color: var(--ink);
+    font-family: inherit; font-size: 30px; font-weight: 700; cursor: pointer;
+  }
+  .pad button:active { background: var(--brand-soft); border-color: var(--brand); }
+  .pad button.sub { font-size: var(--fs-sm); font-weight: 700; }
+
+  .acts { display: flex; gap: 10px; }
+  .acts .btn { flex: 1 1 0; min-height: var(--tap); }
+  .btn.call { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .btn.hang { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+  /* 三个选项：1 讲解 / 2 聊天 / 3 办事 */
+  .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .picks button {
+    min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border: 2px solid var(--line-2); border-radius: 16px; background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+  }
+  .picks button .k { font-size: 26px; font-weight: 800; color: var(--brand); }
+  .picks button:active { background: var(--brand-soft); border-color: var(--brand); }
+
+  /* 通话中的字幕 */
+  .subs { display: flex; flex-direction: column; gap: 10px; }
+  .sub { padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+  .sub.me { background: var(--brand); color: #fff; border-color: var(--brand); align-self: flex-end; max-width: 86%; }
+  .sub.ai { max-width: 86%; }
+
+  /* 2026-12-04 通话态（?talk=1）：字幕区撑满，从底部往上长，输入框留在最下面。
+     不加这段的话，字幕只有一行、贴在顶上，下面空掉三分之二屏，
+     看着像个坏掉的页面，不像在跟人说话。 */
+  .phone.talkmode .page { overflow: hidden; }
+  .phone.talkmode #talk { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+  .phone.talkmode #subs { flex: 0 1 auto; max-height: 42%; overflow-y: auto; justify-content: flex-end; padding-bottom: 2px; }
+
+  /* ── 通话头像（2026-12-05 用户要求换掉那个「智」字）──────────────
+     原来是一个砖橙圆框里写一个「智」。那不是小智，那是一块写着它名字的牌子 ——
+     老人在社区里、在对话气泡上见过的都是那台米黄纸壳的机器，
+     到这一页忽然换了张脸，他还得再认一次。
+
+     不套圆框、不套方框：纸壳自带墨边，外面再套一圈就是方框套方框，
+     还把它挤小一圈（11-21 在 .avatar.av-ai 上已经踩过一次，注释还在那儿）。
+     这里只给一层投影，让它从纸底上浮起来 —— 通话中的大头像是"坐在你对面的那个东西"。 */
+  .callhead { display: none; }
+  .phone.talkmode .callhead {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+  }
+  .callhead .face {
+    /* 用 clamp 不写死 124：360 宽的机器上 124 正好，
+       到了 320 的老机型配特大字号，124 会把下面的字幕顶出屏去。 */
+    width: clamp(92px, 31vw, 124px);
+    height: clamp(92px, 31vw, 124px);
+    flex: 0 0 auto;
+    filter: drop-shadow(0 10px 18px rgba(67, 55, 44, .22));
+  }
+  .callhead .face svg { width: 100%; height: 100%; display: block; }
+  .callhead .who { font-size: var(--fs-lg); font-weight: 800; line-height: 1.2; }
+  /* 「正在通话中」＋一颗一下一下亮的绿点。
+     只有四个字的时候画面是死的，老人分不清"连上了没有"。
+     那个点他在微信语音里见过 —— 亮一下就是还在，不亮就是断了。
+     不做波纹、不做音波条：这页要说的话全在字幕里，动画抢不过字。 */
+  .callhead .hint {
+    display: flex; align-items: center; gap: 8px;
+    font-size: var(--fs-sm); color: var(--ink-2);
+  }
+  .callhead .live {
+    width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto;
+    background: var(--ok);
+    animation: liveBeat 2.2s ease-in-out infinite;
+  }
+  @keyframes liveBeat {
+    0%, 100% { opacity: .4; transform: scale(.8); }
+    50%      { opacity: 1;  transform: scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .callhead .live { animation: none; opacity: 1; }
+  }
+
+  /* ── 小窗陪同浮层（2026-12-05 用户要求）─────────────────────
+     先把能力边界写在这儿，免得材料里说过头：
+       H5 网页**开不了系统级小窗** —— 画中画、悬浮窗是鸿蒙 ArkTS 原生端的
+       能力，浏览器没有这个权限。这里是**页面内浮层**：浮在右下，点 × 收起，
+       跟着这一页走，切走就没了。界面上仍叫「小窗」，跟鸿蒙端叫一个名，
+       但它是那一层能力的网页版，不是同一个东西。
+
+     为什么钉在右下：老人握机时大拇指就在那儿，一伸就够着。
+     放左上会被「返回」压住；放正中会挡字幕 —— 他正照着步骤做，
+     挡住字比没有小窗更糟。宽度最宽 62%，剩下 38% 留给字幕，两边不打架。
+
+     用 absolute 不用 fixed：桌面预览时整页套在一个手机画框里，
+     fixed 会跑到浏览器右下角去，跟手机壳分了家。 */
+  .pipcard {
+    display: none;
+    /* 距底 200px：底下的输入框（距底约 215～266）和「说完了」（146～206）都碰不到。
+       第一版写的 90px，实测直接把「说一句」右半截和话筒键盖住了 ——
+       老人想说话，发现输入框被一块东西压着，比没有小窗更堵。
+       右上一点点的位置留给字幕：他照着步骤做，最后一条字幕得看得见。 */
+    position: absolute; right: 10px; bottom: 200px;
+    z-index: 60; max-width: 58%;
+    align-items: flex-start; gap: 8px;
+    padding: 10px 34px 10px 10px;
+    background: var(--card);
+    border: 2px solid var(--line); border-radius: var(--radius);
+    box-shadow: 0 10px 22px rgba(67, 55, 44, .18);
+    font-size: var(--fs-sm); line-height: 1.45;
+  }
+  .pipcard.on { display: flex; }
+  /* 试过让字幕区往左缩、给浮层腾地方（padding-right: 36%）——
+     截图一看就否了：390 宽的屏，气泡只剩四成，一句话断成五行，
+     「好，小窗开着了」七个字排成一行三个。字窄到那个地步，
+     比被浮层盖住右下角更难读。所以让位这条撤掉，宁可盖一点点：
+     盖住的是最后一条气泡的句尾，那是刚念过的那句，他耳朵里还有。 */
+  .pipcard .pf { width: 34px; height: 34px; flex: 0 0 auto; }
+  .pipcard .pf svg { width: 100%; height: 100%; display: block; }
+  .pipcard .pt { flex: 1 1 auto; min-width: 0; }
+  /* 关闭键给足 34×34 的可点面：老人按不准 12px 的小叉，
+     按不着就会以为关不掉，然后开始慌。 */
+  .pipcard .px {
+    position: absolute; top: 0; right: 0;
+    width: 34px; height: 34px; min-height: 0; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; background: transparent; color: var(--ink-2);
+    font-size: 20px; line-height: 1; cursor: pointer;
+  }
+
+  /* ── 顶栏中间的「拉入小包」（2026-12-05 用户要求）───────────────
+     通话态这一格取代标题：人已经在通话里了，不必再被告诉一遍
+     「这是跟小智说话」（头像底下就写着），他这会儿想知道的是「还能叫谁」。
+
+     为什么做成凸起键而不是纯文字：老人判断「能不能按」全靠那道墨边
+     和上亮下暗的一圈高光。纯文字他只会当标题读，根本不会去点 ——
+     这条在 27 句追问里吃过一次亏：指过去的门长得不像门，就没人推。
+  */
+  .phone .joinbtn { display: none; }
+  .phone.talkmode .joinbtn {
+    flex: 1 1 auto; min-width: 0;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: var(--tap); padding: 0 10px;
+    border: 2px solid var(--line); border-radius: var(--radius);
+    background: var(--card); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 800;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+  }
+  .phone.talkmode .joinbtn .jf { width: 24px; height: 24px; flex: 0 0 auto; }
+  .phone.talkmode .joinbtn .jf svg { width: 100%; height: 100%; display: block; }
+  /* 名字最长能到 6 个字（领养页 maxlength=6），配上最大字号档，
+     「拉入圆圆滚滚滚滚」会把这颗键撑破、压到右边播报键上。
+     截断比撑破好：图标是小包的脸，认得出是它；全名放 title 和 aria-label 里。 */
+  .phone.talkmode .joinbtn .jt {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .phone.talkmode .joinbtn:active {
+    background: var(--brand-soft);
+    box-shadow: inset 0 1px 0 var(--line-3), inset 0 -1px 0 #fffaf0;
+    transform: translateY(2px);
+  }
+  /* 已经在听：不整块上色，只把边和字换成墨绿（颜色纪律：
+     状态用「纸底 + 墨边 + 字重」表达，不用色块 —— 一屏只留一块实心彩给主按钮） */
+  .phone.talkmode .joinbtn[aria-pressed="true"] {
+    border-color: var(--ok); color: var(--ok);
+  }
+  .phone.talkmode .topbar h1 { display: none; }
+
+  /* ── 小包插一句话（2026-12-05）────────────────────────────
+     这一页原来只有两种声音：我（靠右、砖橙实底）和小智（靠左、纸卡）。
+     第三个声音进来必须报名，否则老人会当成小智又说了一句。
+     两个人说话不用贴名牌，第三个人插话要报名 —— 小包那屋也是这个规矩。
+     底色用极浅的绿、左边一道墨绿；绿在全站只代表「小精灵 / 声音」。
+     max-width 跟 .sub.ai 一致，因为它也是靠左的那一侧。 */
+  .sub.elf { max-width: 86%; border-left: 4px solid var(--ok); background: #f4f8f3; }
+  .sub.elf .who2 {
+    display: block; margin-bottom: 2px;
+    font-size: 15px; font-weight: 800; color: var(--ok); letter-spacing: .5px;
+  }
+
+  /* 出口这颗键（2026-12-05 加，2026-12-10 改文案）。
+     两人实测里一位老人说：「挂机键，正在通话中突然按错了挂机，可能得罪人」。
+     查下来这一页从头到尾**没有**挂断的地方 —— 想结束只能按左上角「返回」，
+     而「返回」在老人心里是「退出去」，按下去反而更慌。
+
+     原本文案是「说完了」，用户在真机上指出它指代不清：
+     老人会误以为**自己把这句话说完了，要点它才能得到回复** ——
+     于是每说一句就按一次，通话被切断。现在写「结束通话」：
+     它只可能是「这一通聊完了」，不可能是「我这句话说完了」。 */
+  .phone #done { display: none; }
+  /* 小窗那颗键也只在通话态出现（2026-12-10 从「＋」面板搬上来）。
+     拨号态还没跟谁通话，谈不上陪着办；挂着只会多一颗按了没用的键。 */
+  .phone #pipbtn { display: none; }
+  .phone.talkmode #pipbtn { display: inline-flex; font-size: 16px; font-weight: 800; letter-spacing: .04em; }
+  .phone.talkmode #done {
+    display: block; width: 100%; margin-top: 4px;
+    padding: 16px 10px; border-radius: 16px; cursor: pointer;
+    /* 底色用 --bg-2（比纸深一档的暖米），不用纯白：
+       纯白加细边跟上面的输入框长得一样，老人会当成「还要在这儿填字」。
+       第一版 :active 里写了 var(--soft)，而这个变量根本不存在 ——
+       写错变量名不报错，只是那一下没反应，看不出来（当场核到，改掉）。 */
+    background: var(--bg-2); color: var(--ink); border: 1px solid var(--line-3);
+    font-size: var(--fs-base); font-weight: 700;
+  }
+  .phone.talkmode #done:active { background: var(--brand-soft); }
+
+  /* 办事三类 */
+  .cat { display: flex; flex-direction: column; gap: 10px; }
+  .cat button {
+    display: flex; align-items: center; gap: 12px; text-align: left;
+    min-height: 84px; padding: 12px 14px;
+    border: 2px solid var(--line-2); border-radius: 16px; background: var(--card); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 700; cursor: pointer;
+  }
+  .cat button .ic { font-size: 30px; }
+  .cat button .d { display: block; font-size: var(--fs-sm); font-weight: 500; color: var(--ink-2); }
+  .cat button:active { background: var(--brand-soft); border-color: var(--brand); }
+
+  .askcard { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 14px; }
+  .askcard h3 { margin: 0 0 6px; font-size: var(--fs-lg); }
+  .askcard p { margin: 0 0 14px; color: var(--ink-2); font-size: var(--fs-sm); }
+  .askcard .row { display: flex; gap: 10px; }
+  .askcard .row .btn { flex: 1 1 0; min-height: var(--tap); }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>打给家里人</h1>
+    <!-- 通话态取代标题：把陪着的那只也叫进来（2026-12-05 用户要求）。
+         拨号态不显示 —— 那时老人还没跟谁通话，谈不上「拉入」。
+         文案跟着它的名字走（默认「小包」，老人改了名就显示新名），
+         否则按钮写着小包、屋里那位已经叫豆豆了，指的还是同一扇门。 -->
+    <button class="joinbtn" id="join" type="button" aria-pressed="false">
+      <span class="jf" id="joinface" aria-hidden="true"></span>
+      <span class="jt" id="jointx">拉入小包</span>
+    </button>
+    <button class="iconbtn" id="spk" aria-pressed="true" aria-label="语音播报开关">🔊</button>
+    <!-- 小窗陪同（2026-12-10 从「＋」面板挪上来）。
+         通话页原来唯一的入口是底部那颗「＋」；用户要求这一页不要键盘、
+         只留语音，＋ 跟着撤了，面板就没有门了。功能不能跟着入口一起消失，
+         所以搬到顶栏：一键就到，不用先展开面板再点第二下。
+         只在通话态显示 —— 拨号态还没跟谁通话，谈不上陪着办。 -->
+    <button class="iconbtn" id="pipbtn" type="button" aria-label="小窗陪同">小窗</button>
+  </header>
+
+  <main class="page">
+
+    <!-- 号码 / 通话状态 -->
+    <div class="screen" id="screen">
+      <div class="num ph" id="num">想给谁打，按下面的数字</div>
+      <div class="st" id="st">这里是给家里人打电话。想跟小智说话，回上一页点「小智」</div>
+    </div>
+
+    <!-- 数字键盘 -->
+    <div class="pad" id="pad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button class="sub" data-k="*">＊</button><button data-k="0">0</button><button class="sub" data-k="#">＃</button>
+    </div>
+
+    <div class="acts">
+      <button class="btn" id="del" type="button">删一位</button>
+      <button class="btn call" id="dial" type="button">拨打</button>
+    </div>
+
+    <!-- 三个选项（用户流程图）：1 讲解 / 2 聊天 / 3 办事 -->
+    <div class="picks" id="picks">
+      <button type="button" data-pick="1"><span class="k">1</span>讲讲怎么用</button>
+      <button type="button" data-pick="2"><span class="k">2</span>说说话</button>
+      <button type="button" data-pick="3"><span class="k">3</span>办点事</button>
+    </div>
+
+    <!-- 通话中：字幕 + 说话 -->
+    <section id="talk" class="hide">
+      <!-- 只在通话态（?talk=1）出现：它的本体 ＋ 一句「正在通话中」。
+           没有它这页中间是空的，老人会以为没连上。
+           头像由脚本填 YL.FACE_AI（跟社区、对话气泡同一处来源），
+           不在这里写死一份 —— 以后改它的样子只改一处。 -->
+      <div class="callhead" id="callhead">
+        <div class="face" id="callface" role="img" aria-label="小智"></div>
+        <div class="who">小智</div>
+        <div class="hint"><span class="live" aria-hidden="true"></span>正在通话中</div>
+      </div>
+      <div class="subs" id="subs"></div>
+      <!-- 还没领养小包就按了「拉入」（2026-12-05）。
+           不能装没看见、也不能假装拉进来了 —— 屋里没人，答「在」就是骗他。
+           就地给一扇真门：去请它回来（elfadopt.html），或者先这样，通话不断。
+           放在字幕上方而不是下面：这个键在顶栏，老人按完眼睛还在上半屏。 -->
+      <div class="askcard hide" id="elfask">
+        <h3 id="elfaskt">小包还没来家里住</h3>
+        <p>它是陪您说话的那只，就在隔壁屋里等着。请回来以后，您跟小智说话它也能听见。</p>
+        <div class="row">
+          <button class="btn" id="elfgo" type="button">去请它回来</button>
+          <button class="btn" id="elfno" type="button">先这样</button>
+        </div>
+      </div>
+      <div id="composer" style="margin-top:12px"></div>
+      <!-- 出口（2026-12-05）。只有通话态才显示 —— 见上面 #done 的注释。
+           文案「结束通话」不写「说完了」：后者会被老人当成
+           「我这句话说完了，按它才得到回复」，于是每句都按一次。 -->
+      <button type="button" id="done">结束通话</button>
+    </section>
+
+    <!-- 办事：三类 + 是否陪同 -->
+    <section id="biz" class="hide">
+      <div class="cat" id="cat">
+        <button type="button" data-k="pay"><span class="ic">💡</span><span>交水电燃气费<span class="d">国网、燃气、自来水，官方渠道</span></span></button>
+        <button type="button" data-k="reg"><span class="ic">🏥</span><span>挂号看病<span class="d">医院公众号、健康云</span></span></button>
+        <button type="button" data-k="car"><span class="ic">🚕</span><span>叫车出门<span class="d">打车软件，输入目的地</span></span></button>
+      </div>
+      <div class="askcard hide" id="askcard" style="margin-top:12px">
+        <h3 id="asktitle">要不要小智陪着办？</h3>
+        <p>陪着：一步步念给您听，遇到要输密码的地方我不看。不陪：您自己来，我不出声打扰。</p>
+        <div class="row">
+          <button class="btn" id="withMe" type="button">陪着我</button>
+          <button class="btn" id="solo" type="button">我自己来</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 小窗陪同（2026-12-05）。放在 .phone 的直接子级：它是页面内浮层，
+       不跟字幕一起滚，absolute 钉在右下角。 -->
+  <div class="pipcard" id="pip" role="region" aria-label="小窗陪同">
+    <div class="pf" id="pipface" aria-hidden="true"></div>
+    <div class="pt" id="piptxt">我在这儿，您点一步，我念一句。</div>
+    <button type="button" class="px" id="pipx" aria-label="收起小窗">×</button>
+  </div>
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<!-- 小包的状态只有一份（elf.js 的 read/write，字段 inChat）。
+     这一页要「拉入小包」，就得跟设置页、跟小包那屋读同一个文件，
+     所以把 elf.js 带上；它只挂方法，不在加载时动任何东西。 -->
+<script src="assets/elf.js?v=__V__"></script>
+<script>
+(function () {
+  var LS = window.YL_LS;
+  var $ = function (id) { return document.getElementById(id); };
+  var PHONE = document.querySelector(".phone");
+  var speechOn = (LS.get("ylzs_speak") || "on") === "on";
+  var num = "";
+  var inCall = false;
+  var callTimer = null, callSec = 0;
+  var talkApi = null;
+  var bizKey = null;
+
+  function say(text) {
+    if (!speechOn) return;
+    YL.speak(text, {
+      onstart: function () { $("spk").setAttribute("aria-pressed", "true"); },
+      onend: function () {}
+    });
+  }
+
+  function paintNum() {
+    var el = $("num");
+    if (inCall) {
+      el.classList.remove("ph");
+      el.textContent = num || "—";
+      return;
+    }
+    if (!num) {
+      el.classList.add("ph");
+      el.textContent = "想给谁打，按下面的数字";
+    } else {
+      el.classList.remove("ph");
+      el.textContent = num;
+    }
+  }
+
+  function toast(t) { YL.toast(PHONE, t); }
+
+  $("pad").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-k]");
+    if (!b) return;
+    if (inCall) { toast("通话中，先挂断再按号码"); return; }
+    if (num.length >= 15) return;
+    num += b.dataset.k;
+    paintNum();
+  });
+
+  $("del").addEventListener("click", function () {
+    num = num.slice(0, -1);
+    paintNum();
+  });
+
+  function startCall() {
+    if (inCall) return;
+    if (num.length < 3) { toast("号码还没按完，再按几位"); return; }
+    /* 2026-11-21 修：原来这里只把界面改成「通话中 00:00」并起个计时器，
+       实际上一个电话都没拨出去。老人以为通了，对着手机说话，对面根本没人——
+       这比没有这个键更坏。
+       现在把号码交给系统拨号器（tel:），最后那一下（绿色键）由老人自己按：
+       我们不替他拨，也不会在他不知情的情况下打给谁。 */
+    var digits = num.replace(/[^0-9]/g, "");
+    if (digits.length < 3) { toast("号码还没按完，再按几位"); return; }
+    say("号码送过去了，按绿色的键就通。");
+    toast("号码已经送到拨号盘上，按绿色那个键就打通");
+    try { window.location.href = "tel:" + digits; } catch (e) {}
+  }
+
+  function endCall() {
+    inCall = false;
+    clearInterval(callTimer);
+    $("pad").classList.remove("hide");
+    $("dial").textContent = "拨打";
+    $("dial").classList.add("call");
+    $("dial").classList.remove("hang");
+    $("picks").classList.remove("hide");
+    $("st").textContent = "不用记号码，问家里人一句也行";
+    $("talk").classList.add("hide");
+    paintNum();
+  }
+
+  $("dial").addEventListener("click", function () {
+    if (inCall) endCall(); else startCall();
+  });
+
+  /* 三个选项 */
+  $("picks").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-pick]");
+    if (!b) return;
+    var k = b.dataset.pick;
+
+    /* 1 讲解功能：按用户流程图 —— 退出电话页，回主 AI 页，屏幕上出现桌宠小智 */
+    if (k === "1") {
+      say("这个页面上半截是号码，中间是数字键，底下三个键：一是我给您讲怎么用，二是说话，三是办事。");
+      setTimeout(function () {
+        LS.set("ylzs_pet", "1");                 // 让 chat 页把桌宠叫出来
+        location.href = "chat.html" + (window.YL_V ? "?v=" + window.YL_V + "&pet=1" : "?pet=1");
+      }, 900);
+      return;
+    }
+
+    /* 2 聊天：留在本页，语音转文字，正常通话（数字键盘收起） */
+    if (k === "2") {
+      if (!inCall) startCall();
+      if (talkApi) { talkApi.focus(); return; }
+      talkApi = YL.ChatInput($("composer"), {
+        /* 打电话页不要键盘（2026-12-10 用户真机意见）：
+           这一页老人手上只做一件事 —— 对着手机说话，没有打字的道理。
+           纯语音模式 = 一颗大话筒 + 说话时跳动的波形，没有输入框和「＋」。 */
+        voiceOnly: true,
+        /* 2026-12-04 顺手修：原来这里回一句写死的「我记着了。您慢慢说，我不打断。」
+           —— 那是演示用的假回复，老人说什么它都这么应，真用起来立刻露馅。
+           现在跟「打电话」那条路走同一个后端（talkSend）。 */
+        onSend: function (text) { addSub("me", text); talkSend(text); },
+        onStopSpeak: function () { YL.speakStop(); }
+      });
+      $("talk").classList.remove("hide");
+      talkApi.focus();
+      return;
+    }
+
+    /* 3 代办事情：只推官方渠道，不推野链接 */
+    if (k === "3") {
+      $("biz").classList.remove("hide");
+      $("askcard").classList.add("hide");
+      window.scrollTo(0, document.body.scrollHeight);
+      say("您想办哪一样？缴费、挂号，还是叫车。");
+    }
+  });
+
+  function addSub(who, text) {
+    var d = document.createElement("div");
+    d.className = "sub " + (who === "me" ? "me" : who === "elf" ? "elf" : "ai");
+    // 小包插话要贴名字（别人都没有）：两个声音不用报名，第三个进来要报，
+    // 否则老人会当成小智又说了一句。名字用他自己起的那个，不写死「小包」。
+    if (who === "elf") {
+      var n = document.createElement("span");
+      n.className = "who2";
+      n.textContent = elfNick();
+      d.appendChild(n);
+    }
+    // 用 append 而不是 textContent = text：上面已经先塞了名字那一行，
+    // 直接赋值会把名字覆盖掉（这个错在 elf.html 里犯过一次）。
+    d.appendChild(document.createTextNode(String(text)));
+    $("subs").appendChild(d);
+  }
+
+  /* ── 小窗陪同（2026-12-05 用户要求）──────────────────────────
+     能力边界见 .pipcard 那段注释：这是**页面内浮层**，不是系统级小窗。
+
+     两个入口：
+       ① 老人自己点 ＋ → 小窗陪同；
+       ② 后端问过「要不要我把小窗开在旁边」，他答「要」→ 自动开。
+
+     第 ② 条**不在这里判词**（2026-12-05 晚改）。原来这一页自己拿一张
+     答应词表和 social.py 的 _YES 对齐，两张表一字不差才对得上；
+     对不上就是「它说开着了、屏幕上没有」—— 最糟的一种假。
+     现在后端在 replies[0].pip 里直接给信号，一条信号一个动作：
+       ask — 这一轮在问要不要开（前端不用记，后端自己记着上一轮问过什么）
+       yes — 他已经答应了，开窗
+       no  — 他说不用，别开
+     判据只有一处，在 social.py 的 _say_pip_yes / _say_pip_no。
+     改话术不用改这里，改判定只改那一个函数。 */
+  function pipSet(on) {
+    var p = $("pip");
+    if (!p) return;
+    if (on) {
+      var f = $("pipface");
+      // 头像用跟小包那屋同一个图形常量，不在这儿另画一份
+      if (f && !f.firstChild && window.YL && YL.FACE_ELF) f.innerHTML = YL.FACE_ELF;
+    }
+    p.classList[on ? "add" : "remove"]("on");
+  }
+
+  /* 收到后端给的小窗信号。r0 是 replies[0] 那个对象，不是拼好的字符串。 */
+  function pipSignal(r0) {
+    if (!r0 || !r0.pip) return;
+    if (r0.pip === "yes") pipSet(true);
+    else if (r0.pip === "no") pipSet(false);
+  }
+
+  // ＋ 面板（2026-12-05）。那颗键原来是**死的**：ChatInput 点了去 openMenu，
+  // 这一页从来没有 #fmenu，函数第一行 `if (!fmenu) return` 就静默返回了。
+  /* 小窗陪同（2026-12-10 改入口）。
+     原来它在「＋」展开的面板里；用户现在要求打电话页不要键盘、
+     只留语音，那颗「＋」跟着输入框一起撤了，面板也就没有门了。
+     功能不能跟着入口一起消失，所以把它挪到顶栏一颗小键上 ——
+     一键就到，不用先展开面板再点第二下。 */
+  function openPip() {
+    // 他自己点的这一刻才说「开着了」—— 点完就真看见窗了，这句成立。
+    // 后端那句「这就开」不说「开着了」，因为真开窗在这一侧（见 social.py）。
+    pipSet(true);
+    // 字幕和朗读都要有：这一页每一句都得念出来，他靠听。
+    addSub("ai", "好，小窗开着了。您看右下角，我就在那儿。点一步，我念一句。");
+    say("好，小窗开着了。您看右下角，我就在那儿。点一步，我念一句。");
+  }
+
+  var _pb = $("pipbtn");
+  if (_pb) _pb.addEventListener("click", openPip);
+
+  // 收起来。不追问「怎么又不用了」—— 他觉得碍事就收，这是他的屏幕。
+  var _px = $("pipx");
+  if (_px) _px.addEventListener("click", function () { pipSet(false); });
+
+  /* ── 小包那条线（2026-12-05）──────────────────────────────
+     读写都走 elf.js 的 read()/write()，字段是 inChat ——
+     跟设置页、跟小包那屋、跟「到点来敲门」读的是同一份。
+     自己另存一个键的话，三处状态会各说各的（设置页开过、这儿还说没开）。 */
+  function elfApi() { return (window.YL && window.YL.elf) || null; }
+
+  function elfNick() {
+    var E = elfApi();
+    var n = E ? String(E.read().nickname || "") : "";
+    return n || "小包";
+  }
+
+  // 已经在小智这儿的，进来就是「在听」；没领养的，永远是「拉入」
+  // —— DEFAULTS 里 inChat 默认是 true，但那是给已领养的人用的默认值，
+  //    没领养时拿它当状态，按钮会假装它已经在听（屋里根本没人）。
+  function elfIn() {
+    var E = elfApi();
+    return !!(E && E.adopted() && E.read().inChat);
+  }
+
+  function paintJoin() {
+    var on = elfIn();
+    var n = elfNick();
+    $("join").setAttribute("aria-pressed", on ? "true" : "false");
+    $("jointx").textContent = on ? (n + "在听") : ("拉入" + n);
+    // 键上可能被截断（名字长 + 大字号），全名留在 title 和 aria-label 里
+    $("join").setAttribute("title", $("jointx").textContent);
+    $("join").setAttribute("aria-label", $("jointx").textContent);
+  }
+
+  // 拉进来 / 请回屋。**不写 ylzs_elf_told** —— 那是给 chat.html 的
+  // 「进门先说一句」用的；这儿已经当面说过了，再写一遍，它回对话页又自我介绍一次。
+  // lastHi 照设置页的做法写成今天：这一句算今天的招呼，别再在小包屋里补一遍。
+  function toggleElf() {
+    var E = elfApi();
+    if (!E) return;
+    if (!E.adopted()) {
+      $("elfaskt").textContent = elfNick() + "还没来家里住";
+      $("elfask").classList.remove("hide");
+      $("elfask").scrollIntoView({ block: "center" });
+      say("它还没来家里住。想请它回来，按一下「去请它回来」。");
+      return;
+    }
+    var on = elfIn();
+    // 写库失败就别改按钮 —— 按钮说「在听」而库里是 false，
+    // 下一句问「小包在吗」会答「它在自己那屋」，老人当场发现我们说了两套话。
+    var r = E.write(on ? { inChat: false } : { inChat: true, lastHi: E.today() });
+    if (!r || !r.ok) { toast("没存上，您再按一次"); return; }
+    var line = on
+      ? "那我先回屋了。想我了就喊一声。"
+      : "我也在这儿。您跟小智说，我听着。";
+    addSub("elf", line);
+    say(line);
+    paintJoin();
+  }
+
+  var CATNAME = { pay: "交水电燃气费", reg: "挂号看病", car: "叫车出门" };
+  var CATSAY = {
+    pay: "缴费只有两条正路：网上国网，或者本地自来水、燃气的官方公众号。别信短信里的链接。",
+    reg: "挂号走医院的官方公众号，或者当地健康云。门口发的卡片不要扫。",
+    car: "叫车就在打车软件里输目的地，别上不认识的私家车。"
+  };
+  $("cat").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-k]");
+    if (!b) return;
+    bizKey = b.dataset.k;
+    $("asktitle").textContent = "要办「" + CATNAME[bizKey] + "」，要不要小智陪着？";
+    $("askcard").classList.remove("hide");
+    say(CATSAY[bizKey] + "要我陪您一起办吗？");
+    $("askcard").scrollIntoView({ block: "center" });
+  });
+
+  function goBrowse(pet) {
+    var k = bizKey || "pay";
+    location.href = "browse.html?k=" + k + "&pet=" + (pet ? 1 : 0) + (window.YL_V ? "&v=" + window.YL_V : "");
+  }
+  $("withMe").addEventListener("click", function () { goBrowse(1); });
+  $("solo").addEventListener("click", function () { goBrowse(0); });
+
+  /* 播报开关 */
+  $("spk").setAttribute("aria-pressed", String(speechOn));
+  $("spk").innerHTML = '<span class="svgi" data-ic="speaker" aria-hidden="true"></span>';
+  $("spk").addEventListener("click", function () {
+    speechOn = !speechOn;
+    LS.set("ylzs_speak", speechOn ? "on" : "off");
+    $("spk").setAttribute("aria-pressed", String(speechOn));
+    $("spk").innerHTML = '<span class="svgi" data-ic="speaker" aria-hidden="true"></span>';
+    if (!speechOn) YL.speakStop();
+  });
+
+  $("back").addEventListener("click", function () {
+    if (history.length > 1) history.back();
+    else location.href = "chat.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+  });
+
+  /* ── 2026-12-04：从「小智 → 打电话」进来（?talk=1）──────────────
+     不进拨号盘，直接是跟小智说话的通话态：字幕 ＋ 每句都念出来。
+     为什么复用这一页、不新开一页：老人在这一页见过「说说话」那个入口，
+     换一个长得不一样的页面等于让他重学一次。这里只是把路缩短一步。
+     为什么不是真人电话：我们不拨号、不推送，页面上从头到尾就没有「拨出去」
+     这个动作，只有「跟小智说」。 */
+  function talkSend(text) {
+    var ctx = {};
+    var cm = String(LS.get("ylzs_callme") || "").trim();
+    if (cm) { ctx.social_name = cm; ctx.call_me = cm; }
+    /* 小包在不在，必须让后端知道（2026-12-05）。
+       social.py 的 elf_here 靠这两个字段分三种答法：在 / 指顶上的键 / 指＋里的入口。
+       不传的话，后端一律当「不在」—— 老人明明刚把它拉来、正看着它，
+       问一句「小包在吗」，却被告知「它在自己那屋歇着呢」。 */
+    ctx.elf_in = elfIn() ? 1 : 0;
+    ctx.elf_talk = 1;
+    fetch((YL.api || "") + "/api/v2/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: YL.session, text: text, context: ctx })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("bad");
+      return r.json();
+    }).then(function (j) {
+      /* 后端的 replies 是**对象数组**：[{final_text, speak_text, pip, ...}]。
+         2026-12-05 查接口时发现这里原来直接把 replies 拿去拼接（当字符串数组用）——
+         对象数组拼出来就是 "[object Object]"，屏幕上显示九个字母，语音还会念一遍。
+         app.js 一直用的是 replies[0].final_text，这一页是自己另写的一份，写错了。
+         现在照 app.js 取法，不再自己发明。 */
+      var r0 = (j && j.replies && j.replies[0]) || null;
+      var rep = r0 ? String(r0.final_text || r0.text || "") : "";
+      if (!rep && j && j.reply) rep = String(j.reply);
+      if (!rep) rep = "我没听明白，您再说一遍。";
+      /* 小包那句也要显示、也要念（2026-12-05 晚）。
+         原来这一页只取 replies[0]，后端的 `elf_say` 整个丢了 ——
+         老人刚把它拉进通话页，它想说一句，屏幕上没有、耳朵里也没有。
+         别的页面至少把它**显示**出来了（`app.js` 的 chatPush 出气泡、
+         点喇叭才念：那边他多半在看着屏幕）。
+
+         这一页不一样：通话态就是「只靠听」的一种形态，屏幕上是字幕，
+         他手上可能在干别的。所以这里两句都要念 —— 而且要串着念：
+         两个各调一次 YL.speak 的话，后一句会把前一句 stop 掉，
+         屏幕上两句都写着、耳朵里只响过后一句。 */
+      /* 语速（2026-12-09）：老人说「说慢点」，后端在 `actions` 里递 `slow_down`。
+         这一页必须也认一下 —— 它是通话态（只靠听的那一版），
+         不处理的话，他明明听见一句「我调慢了」，下一句还是原速，
+         会以为我们根本没听懂。必须放在 `say(rep)` **之前**：
+         这一句就该是慢的，不是下一句才慢。 */
+      var acts = (j && j.actions) || [];
+      for (var ai = 0; ai < acts.length; ai++) {
+        var tl = acts[ai] && acts[ai].tool;
+        if (tl === "slow_down" || tl === "speed_up") {
+          try {
+            localStorage.setItem("ylzs_speed", tl === "slow_down" ? "slow" : "fast");
+          } catch (e) {}
+        }
+      }
+      var elf = (j && j.elf_say) ? String(j.elf_say).trim() : "";
+      addSub("ai", rep);
+      if (elf) addSub("elf", elf);
+      if (elf && speechOn && YL.speakAll) {
+        /* 串着念，不抢：小智先把这句说完，小包再接一句。 */
+        YL.speakAll([rep, elf], {
+          onstart: function () { $("spk").setAttribute("aria-pressed", "true"); },
+          slow: true          // speakAll 只把这一项给第二段：小包慢一档
+        });
+      } else {
+        say(rep);
+      }
+      // 小窗信号（ask / yes / no）—— 传对象，pip 在 replies[0] 上
+      pipSignal(r0);
+    }).catch(function () {
+      addSub("ai", "网有点慢，您再说一遍。");
+      say("网有点慢，您再说一遍。");
+    });
+  }
+
+  if (/[?&]talk=1/.test(location.search)) {
+    PHONE.classList.add("talkmode");
+    // 标题视觉上被「拉入小包」那颗键替掉了（CSS 里 display:none），
+    // 但这一行仍要写对 —— 读屏和后退时的标题都取它。
+    var h1 = document.querySelector(".topbar h1");
+    if (h1) h1.textContent = "跟小智说话";
+    $("screen").classList.add("hide");
+    $("pad").classList.add("hide");
+    var actsEl = document.querySelector(".acts");
+    if (actsEl) actsEl.classList.add("hide");
+    $("picks").classList.add("hide");
+    $("talk").classList.remove("hide");
+
+    /* 两张脸都取自 app.js 那一份（YL.FACE_AI / YL.FACE_ELF），
+       这儿不另画 —— 同一台机器在社区、在气泡、在通话页必须是同一张。
+       拿不到就留空：空着脸不认人，但也比画一张新脸强。 */
+    $("callface").innerHTML = (window.YL && YL.FACE_AI) || "";
+    $("joinface").innerHTML = (window.YL && YL.FACE_ELF) || "";
+    paintJoin();
+    $("join").addEventListener("click", toggleElf);
+    $("elfgo").addEventListener("click", function () {
+      location.href = "elfadopt.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+    });
+    $("elfno").addEventListener("click", function () {
+      $("elfask").classList.add("hide");
+    });
+
+    talkApi = YL.ChatInput($("composer"), {
+      /* 同上：纯语音，不要键盘，不要「＋」。 */
+      voiceOnly: true,
+      onSend: function (text) { addSub("me", text); talkSend(text); },
+      /* 小窗的入口已经搬到顶栏那颗 ▣（见 openPip 那段注释），
+         这里不再需要 onMenu —— 没有「＋」，面板也不存在了。 */
+      onStopSpeak: function () { YL.speakStop(); }
+    });
+    addSub("ai", "我在这儿，您说。");
+    say("我在这儿，您说。");
+    setTimeout(function () { talkApi.focus(); }, 300);
+
+    /* 「说完了」（2026-12-05）。回到小智页，并且**不追问** ——
+       老人按它，多半是聊够了或者累了，再问一句「还聊吗」就是不肯让他走。
+       先停播报，否则页面走了声音还在念，他会以为没关掉。 */
+    $("done").onclick = function () {
+      if (YL.speakStop) YL.speakStop();
+      location.href = "chat.html";
+    };
+  }
+
+  paintNum();
+})();
+</script>
+</body>
+</html>

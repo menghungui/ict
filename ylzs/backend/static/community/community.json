@@ -1,0 +1,115 @@
+{
+  "posts": [
+    {
+      "id": 1,
+      "nickname": "张阿姨",
+      "text": "家里灯泡坏了，够不着，谁家有梯子借我用用",
+      "kind": "help",
+      "replies": 0,
+      "region": {
+        "city": "郑州市",
+        "district": "金水区",
+        "community": "幸福里"
+      },
+      "created_at": "2026-11-09T08:01:39+00:00",
+      "level": "community",
+      "region_label": "幸福里",
+      "score": 1.5
+    },
+    {
+      "id": 2,
+      "nickname": "王大爷",
+      "text": "早上在小区门口捡到一串钥匙，谁丢的到门房找我",
+      "kind": "chat",
+      "replies": 1,
+      "region": {
+        "city": "郑州市",
+        "district": "金水区",
+        "community": "幸福里"
+      },
+      "created_at": "2026-11-09T05:01:39+00:00",
+      "level": "community",
+      "region_label": "幸福里",
+      "score": 1.0
+    },
+    {
+      "id": 3,
+      "nickname": "社区通知",
+      "text": "周三上午九点，活动室有书法课，愿意来的到楼下登记",
+      "kind": "notice",
+      "replies": 0,
+      "region": {
+        "city": "郑州市",
+        "district": "金水区",
+        "community": "幸福里二期"
+      },
+      "created_at": "2026-11-09T04:01:39+00:00",
+      "level": "city",
+      "region_label": "郑州市 · 金水区",
+      "score": 0.75
+    },
+    {
+      "id": 5,
+      "nickname": "社区通知",
+      "text": "周五上午社区医院来量血压，免费，带上医保卡",
+      "kind": "notice",
+      "replies": 0,
+      "region": {
+        "city": "郑州市",
+        "district": "中原区",
+        "community": "棉纺路小区"
+      },
+      "created_at": "2026-11-09T00:01:39+00:00",
+      "level": "city",
+      "region_label": "郑州市 · 中原区",
+      "score": 0.75
+    },
+    {
+      "id": 4,
+      "nickname": "李叔",
+      "text": "降压药哪种副作用小些，我吃了老咳嗽",
+      "kind": "chat",
+      "replies": 2,
+      "region": {
+        "city": "郑州市",
+        "district": "二七区",
+        "community": "建设路小区"
+      },
+      "created_at": "2026-11-09T07:01:39+00:00",
+      "level": "city",
+      "region_label": "郑州市 · 二七区",
+      "score": 0.6
+    },
+    {
+      "id": 6,
+      "nickname": "刘阿姨",
+      "text": "谁会修收音机，我这台突然没声了",
+      "kind": "help",
+      "replies": 2,
+      "region": {
+        "city": "郑州市",
+        "district": "管城区",
+        "community": "商城路小区"
+      },
+      "created_at": "2026-11-08T14:01:39+00:00",
+      "level": "city",
+      "region_label": "郑州市 · 管城区",
+      "score": 0.6
+    }
+  ],
+  "requested_level": "community",
+  "effective_level": "city",
+  "fallback": true,
+  "notice": "本小区今天消息不多，下面再给您补上全市的",
+  "filled_from": [
+    "city"
+  ],
+  "total": 6,
+  "viewer_region": {
+    "province": "河南省",
+    "city": "郑州市",
+    "district": "金水区",
+    "community": "幸福里"
+  },
+  "generated_at": "2026-11-09T10:01:39+00:00"
+}

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>充话费</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="back" onclick="history.length>1?history.back():window.close()" aria-label="返回">←</button>
+  <h1>充话费</h1>
+</div>
+
+<div id="stage">
+  <div class="card">
+    <span class="label">手机号</span>
+    <div class="value">138 ****  6921</div>
+    <div class="hint">张桂兰　中国移动</div>
+  </div>
+
+  <div class="card">
+    <span class="label">本期应缴</span>
+    <div class="amount"><span class="unit">元</span>50.00</div>
+    <div class="hint">当前余额 12.30 元　本月套餐 38 元</div>
+  </div>
+
+  <div class="card">
+    <span class="label">缴费金额</span>
+    <div class="choices" id="choices">
+      <button class="choice on" data-v="50">50</button>
+      <button class="choice" data-v="100">100</button>
+      <button class="choice" data-v="200">200</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="btn" onclick="pay()">确认缴费</button>
+  </div>
+
+  <div class="tip">
+    这个页面是演示页面，不会真的扣钱。真实使用时，这里接运营商充值通道。
+  </div>
+</div>
+
+<div id="doneBox" class="done">
+  <div class="mark">✓</div>
+  <div class="big">缴费成功</div>
+  <div class="sub" id="doneAmount">已缴 50.00 元</div>
+  <div class="sub">话费已到账，余额变动会有短信提醒</div>
+  <button class="btn ghost" onclick="history.length>1?history.back():window.close()">返回小智</button>
+</div>
+
+<div class="footer-note">银龄智声 · 生活办事演示页</div>
+
+<script>
+  var picked = "50.00";
+  document.getElementById("choices").addEventListener("click", function (e) {
+    var btn = e.target.closest(".choice");
+    if (!btn) return;
+    [].forEach.call(this.children, function (c) { c.classList.remove("on"); });
+    btn.classList.add("on");
+    picked = btn.dataset.v;
+  });
+
+  function pay() {
+    document.getElementById("stage").style.display = "none";
+    document.getElementById("doneAmount").textContent = "已缴 " + picked + " 元";
+    document.getElementById("doneBox").classList.add("show");
+    window.scrollTo(0, 0);
+  }
+</script>
+</body>
+</html>

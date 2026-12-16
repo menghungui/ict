@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>提醒 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  /* 提醒（2026-11-22 新建）
+     这一页只有两件事：把每天的天气提醒开好，把自己要记的事记上。
+     新增走右下角加号 —— 老人熟悉的「加号就是加东西」，
+     不在页头再放一颗「新增提醒」的长按钮，一屏两颗主按钮会分不清。
+
+     一条铁律：我们没有接天气数据。所以天气提醒只能提醒
+     「该看一眼明天天气了」，绝不能报温度、报有没有雨。
+     编一个「明天 12 度有雨」出来，老人信了，是要出事的。 */
+  .page { padding: 14px 14px 108px; gap: 14px; }
+  /* 这一页没有底部 tabbar，加号贴着屏幕底部就行。
+     照搬聊天页那个 bottom: 86 会把它悬在半空、正好压住卡片里的字。 */
+  .fabplus {
+    bottom: calc(24px + env(safe-area-inset-bottom, 0));
+    right: 14px; width: 64px; height: 64px; font-size: 40px;
+  }
+
+  .blk { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .blk > h2 { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: 800; }
+  .blk > p.tip { margin: 0 0 12px; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.55; }
+
+  /* 天气读数：一行大字 + 一行「它会这么说」。
+     2026-11-22 接上真数据后新加的：原来这里只有一句「还没接天气数据」。 */
+  .wxline {
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px;
+    background: var(--bg);
+  }
+  .wxline b { font-size: var(--fs-lg); font-weight: 900; line-height: 1.2; }
+  .wxline span { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+  .wxsay {
+    margin: 10px 0 0; padding: 12px 14px;
+    border-left: 5px solid var(--ok); background: #eef3ec;
+    border-radius: 8px; line-height: 1.55;
+  }
+  .wxsay .q { font-weight: 800; }
+  .wxfail {
+    margin: 0; padding: 14px 16px;
+    border: 2px dashed var(--line-2); border-radius: 12px;
+    line-height: 1.6; color: var(--ink-2);
+  }
+  .wxfail b { display: block; color: var(--ink); font-size: var(--fs-base); margin-bottom: 4px; }
+  .wxrow2 { display: flex; gap: 10px; margin-top: 10px; }
+  .wxrow2 button {
+    flex: 1 1 0; min-height: 52px;
+    border: 2px solid var(--line-2); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
+  }
+  .howto { margin: 0; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
+  .howto b { color: var(--ink); }
+
+  .sw { display: flex; gap: 10px; margin-top: 10px; }
+  .sw button {
+    flex: 1 1 0; min-width: 0; min-height: var(--tap);
+    border-radius: 12px; border: 2px solid var(--line-2);
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base); font-weight: 700; cursor: pointer;
+  }
+  .sw button[aria-pressed="true"] {
+    background: var(--bg-2); border-color: var(--line); font-weight: 900;
+    box-shadow: inset 5px 0 0 var(--ok), inset 0 3px 0 rgba(41,34,24,.08);
+  }
+  /* 时间两行：第一行两个预设，第二行「自己定」只占左半。
+     右下角那颗加号是浮在页面上的，第三格要是也伸到右边，
+     加号会正好压住按钮 —— 老人会以为那颗按钮点不了。
+     所以右边那半留空，专门让给加号。 */
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .times button[data-v="pick"] { grid-column: 1 / 2; }
+  .times button {
+    min-width: 0; min-height: 56px;
+    border-radius: 12px; border: 2px solid var(--line-2);
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+  }
+  .times button[aria-pressed="true"] {
+    background: var(--bg-2); border-color: var(--line); font-weight: 900;
+    box-shadow: inset 5px 0 0 var(--ok);
+  }
+  #wxPick { margin-top: 8px; }
+  #wxPick input, .times input[type="time"] {
+    width: 100%; min-height: var(--tap); padding: 0 12px;
+    border: 2px solid var(--line-2); border-radius: 12px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base);
+  }
+
+  .dash { border-top: 2px dashed var(--line-2); margin: 2px 4px; }
+
+  /* 「天气特别糟」收成一行：一句说明 + 两个小按钮。
+     它是个次一级的开关，占四行会把下面那段实话推出屏幕。 */
+  .sprow {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-3);
+  }
+  .sprow > span { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; }
+  .sw.mini { flex: 0 0 auto; margin: 0; gap: 6px; }
+  .sw.mini button { flex: 0 0 auto; min-width: 56px; min-height: 48px; font-size: var(--fs-sm); }
+
+  /* 提醒列表 */
+  .rit {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px;
+    background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius);
+    box-shadow: 3px 3px 0 rgba(41,34,24,.08);
+  }
+  .rit.off { opacity: .6; }
+  .rit .bd { flex: 1 1 auto; min-width: 0; }
+  .rit .tag {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    border: 1.5px solid var(--line-2); background: var(--bg);
+    font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2);
+  }
+  .rit .tt { margin: 6px 0 2px; font-weight: 800; line-height: 1.45; word-break: break-word; }
+  .rit .at { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+  .rit .at.now { color: var(--danger); }
+  .rit .ops { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  .rit .ops button {
+    min-width: 76px; min-height: 48px; padding: 0 8px;
+    border: 2px solid var(--line-2); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
+  }
+  .rit .ops .del { color: var(--danger); border-color: var(--danger); }
+
+  .empty {
+    padding: 22px 18px; text-align: center; color: var(--ink-2); line-height: 1.6;
+    border: 2px dashed var(--line-3); border-radius: var(--radius);
+  }
+  .empty b { display: block; color: var(--ink); font-size: var(--fs-base); margin-bottom: 6px; }
+
+  /* 弹层比屏高时要能自己滚（七个标签 + 三个字段，小屏一定超）。
+     不给上限的话，弹层顶部会被推出屏幕，「记上」按钮永远按不到。 */
+  .drawer .panel { max-height: 92%; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  /* 新增弹层：标签七选一 */
+  .drawer .grid button[aria-pressed="true"] {
+    background: var(--bg-2); border-color: var(--line); font-weight: 900;
+    box-shadow: inset 5px 0 0 var(--brand);
+  }
+  .drawer .fld { margin-top: 14px; }
+  .drawer .fld > span { display: block; font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2); margin-bottom: 6px; }
+  .drawer input[type="text"], .drawer input[type="date"], .drawer input[type="time"] {
+    width: 100%; min-height: var(--tap); padding: 0 14px;
+    border: 2px solid var(--line-2); border-radius: 12px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-base);
+  }
+  .drawer .quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .drawer .quick button {
+    flex: 1 1 calc(33.333% - 6px); min-width: 0; min-height: 52px;
+    border: 2px solid var(--line-2); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+  }
+  .drawer .quick button[aria-pressed="true"] { background: var(--bg-2); border-color: var(--line); font-weight: 900; }
+  .drawer .row2 { display: flex; gap: 10px; margin-top: 18px; }
+  .drawer .row2 .btn { flex: 1 1 0; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <a class="iconbtn" href="elf.html?v=__V__" aria-label="返回小精灵">返回</a>
+    <h1>提醒</h1>
+    <span class="iconbtn ghost" aria-hidden="true">…</span>
+  </header>
+
+  <main class="page">
+
+    <!-- ① 我设的提醒（放最上面：老人点进来是来看自己的事，不是来看说明的） -->
+    <div class="section-title">我设的提醒</div>
+    <div id="list" style="display:flex;flex-direction:column;gap:12px"></div>
+
+    <div class="dash" role="separator" aria-label="以下是怎么告诉您"></div>
+
+    <!-- ② 到点怎么告诉您（用户要求：「在提醒里做出提醒的选择设置，
+           让小包定时发送通知」） -->
+    <section class="blk">
+      <h2>到点怎么告诉您</h2>
+      <p class="tip">小包不会凭空响。它只在这三个时候说话：</p>
+
+      <div class="howto" style="margin-bottom:12px">
+        <p style="margin:0 0 8px"><b>① 您一打开软件</b>，到点的事它先说一遍。</p>
+        <p style="margin:0 0 8px"><b>② 它跟小智在一块儿时</b>，就在那个三人的对话里说。</p>
+        <p style="margin:0"><b>③ 它在自己屋里时</b>，就在屋里说。</p>
+      </div>
+
+      <div class="sprow" style="margin-top:4px">
+        <span>到点让小包来说一声</span>
+        <div class="sw mini" id="ntSw">
+          <button type="button" data-v="on">要</button>
+          <button type="button" data-v="off">不用</button>
+        </div>
+      </div>
+
+      <!-- 实话必须写在页面上。老人以为「关了页面也会响」，
+           错过吃药就会怪自己，也会怪我们。 -->
+      <p class="tip" style="margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line-3)">
+        说实话：这是网页版，手机通知栏那种「叮」一下，网页发不出来 ——
+        浏览器只在 https 或装成 App 的时候才给这个权限。
+        所以现在它只能在您打开软件的那一刻告诉您。装成 App 以后，
+        就算没打开，也会推到手机顶上。
+      </p>
+    </section>
+
+    <div class="dash" role="separator" aria-label="以下为天气提醒"></div>
+
+    <!-- ③ 每天的天气提醒 -->
+    <section class="blk">
+      <h2>每天的天气提醒</h2>
+      <p class="tip">到点让小包说一句明天什么样：要不要添衣、要不要带伞。</p>
+
+      <!-- 真读数放这儿。取不到就整块换成一句实话，绝不填假温度。 -->
+      <div id="wxbox"></div>
+
+      <div class="sw" id="wxSw" style="margin-top:14px">
+        <button type="button" data-v="on">要提醒</button>
+        <button type="button" data-v="off">不用</button>
+      </div>
+
+      <div class="times" id="wxTimes">
+        <button type="button" data-v="07:00">早上 7 点</button>
+        <button type="button" data-v="19:00">晚上 7 点</button>
+        <button type="button" data-v="pick">自己定</button>
+      </div>
+      <div id="wxPick" hidden>
+        <input type="time" id="wxAt" aria-label="自己定天气提醒时间">
+      </div>
+
+      <div class="sprow">
+        <span>天气特别糟时多提醒一句</span>
+        <div class="sw mini" id="wxSp">
+          <button type="button" data-v="on">要</button>
+          <button type="button" data-v="off">不用</button>
+        </div>
+      </div>
+
+      <!-- 接上了就说清数据从哪儿来；接不上就退回原来那句实话 -->
+      <p class="tip" style="margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line-3)" id="wxNote">
+        天气数据来自<b>中央气象台（中国气象局）</b>，不是我们自己算的，每半小时更新一次。
+        取不到的时候它会明说取不到，不会编一个温度给您。
+      </p>
+    </section>
+
+  </main>
+
+  <button class="fabplus" id="add" type="button" aria-label="加一个提醒">＋</button>
+
+  <!-- 新增提醒 -->
+  <div class="drawer" id="dr">
+    <div class="panel">
+      <h3>加一个提醒</h3>
+      <p class="sub">先说是哪一类，再写一句是什么事，最后挑个日子。</p>
+
+      <div class="grid" id="tagGrid"></div>
+
+      <div class="fld">
+        <span>提醒什么</span>
+        <input type="text" id="tt" maxlength="30" placeholder="比如：早上吃降压药">
+      </div>
+
+      <div class="fld">
+        <span>哪天</span>
+        <div class="quick" id="dayQuick">
+          <button type="button" data-v="0">今天</button>
+          <button type="button" data-v="1">明天</button>
+          <button type="button" data-v="2">后天</button>
+        </div>
+        <input type="date" id="atDate" aria-label="选日子" style="margin-top:8px">
+      </div>
+
+      <div class="fld">
+        <span>几点</span>
+        <div class="quick" id="timeQuick">
+          <button type="button" data-v="08:00">早上 8 点</button>
+          <button type="button" data-v="12:00">中午 12 点</button>
+          <button type="button" data-v="19:00">晚上 7 点</button>
+        </div>
+        <input type="time" id="atTime" aria-label="选时间" style="margin-top:8px">
+      </div>
+
+      <div class="row2">
+        <button class="btn" id="drCancel" type="button">算了</button>
+        <button class="btn primary" id="drSave" type="button">记上</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 删掉确认：算了在左，删掉在右 -->
+  <div class="sheet" id="askDel">
+    <div class="box">
+      <h3>这条不要了？</h3>
+      <p id="askDelTx">删掉以后就不再提醒了。</p>
+      <div class="row">
+        <button class="btn" id="delNo" type="button">算了</button>
+        <button class="btn danger" id="delYes" type="button">删掉</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script src="assets/elf.js?v=__V__"></script>
+<script>
+(function () {
+  var E = window.YL.elf;
+  var phone = document.querySelector(".phone");
+  var toast = function (t) { YL.toast(phone, t); };
+
+  /* ── 天气提醒的开关与时间 ───────────────────────────── */
+  function paintWx() {
+    var st = E.read();
+    [].forEach.call(document.getElementById("wxSw").children, function (b) {
+      b.setAttribute("aria-pressed", String((b.dataset.v === "on") === !!st.weatherOn));
+    });
+    [].forEach.call(document.getElementById("wxSp").children, function (b) {
+      b.setAttribute("aria-pressed", String((b.dataset.v === "on") === !!st.weatherSpecial));
+    });
+    var at = st.weatherAt || "19:00";
+    var preset = at === "07:00" || at === "19:00";
+    [].forEach.call(document.getElementById("wxTimes").children, function (b) {
+      if (!b.dataset || !b.dataset.v) return;
+      var on = preset ? (b.dataset.v === at) : (b.dataset.v === "pick");
+      b.setAttribute("aria-pressed", String(on));
+    });
+    document.getElementById("wxAt").value = at;
+    document.getElementById("wxPick").hidden = preset;
+  }
+
+  document.getElementById("wxSw").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    E.write({ weatherOn: b.dataset.v === "on" });
+    paintWx();
+    toast(b.dataset.v === "on" ? "每天到点提醒您看天气" : "天气提醒关了");
+  });
+  document.getElementById("wxSp").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    E.write({ weatherSpecial: b.dataset.v === "on" });
+    paintWx();
+    toast("记下了");
+  });
+  document.getElementById("wxTimes").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.v === "pick") {
+      document.getElementById("wxPick").hidden = false;
+      var inp = document.getElementById("wxAt");
+      try { inp.focus(); if (inp.showPicker) inp.showPicker(); } catch (err) {}
+      return;
+    }
+    E.write({ weatherAt: b.dataset.v });
+    paintWx();
+    // 改成早上 7 点以后，上面那句读数要换成「今天」—— 换时间不换读数就是自相矛盾
+    paintWeather();
+    toast("改成" + b.textContent + "提醒");
+  });
+  document.getElementById("wxAt").addEventListener("change", function () {
+    var v = this.value || "19:00";
+    E.write({ weatherAt: v });
+    paintWx();
+    paintWeather();
+    toast("改成 " + v + " 提醒");
+  });
+
+  /* ── 列表 ───────────────────────────────────────────
+     时间一律换算成「今天 / 明天 / 3 天后 + 早上 8 点」，
+     不写 2026-11-23T08:00 —— 老人读不出那串东西。 */
+  function whenText(at) {
+    var t = new Date(String(at).replace(" ", "T"));
+    if (isNaN(t.getTime())) return "时间还没定";
+    var a = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+    var n = new Date();
+    var b = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    var dd = Math.round((a - b) / 86400000);
+    var day;
+    if (dd === 0) day = "今天";
+    else if (dd === 1) day = "明天";
+    else if (dd === 2) day = "后天";
+    else if (dd === -1) day = "昨天";
+    else if (dd < 0) day = Math.abs(dd) + " 天前";
+    else day = (t.getMonth() + 1) + " 月 " + t.getDate() + " 日";
+    var h = t.getHours();
+    var m = t.getMinutes();
+    var part = h < 11 ? "早上" : h < 13 ? "中午" : h < 18 ? "下午" : "晚上";
+    var hm = (h === 12 ? 12 : (h > 12 ? h - 12 : h)) + " 点" + (m ? " " + m + " 分" : "");
+    return day + part + " " + hm;
+  }
+
+  function paintList() {
+    var st = E.read();
+    var box = document.getElementById("list");
+    box.innerHTML = "";
+    if (!st.reminds.length) {
+      var em = document.createElement("div");
+      em.className = "empty";
+      em.innerHTML = "<b>还没有提醒</b>点右下角那个加号，就能记一件要办的事。";
+      box.appendChild(em);
+      return;
+    }
+    st.reminds.forEach(function (r) {
+      var t = new Date(String(r.at).replace(" ", "T"));
+      var past = !isNaN(t.getTime()) && t.getTime() < Date.now() - 3600000;
+
+      var row = document.createElement("div");
+      row.className = "rit" + (r.on ? "" : " off");
+
+      var bd = document.createElement("div");
+      bd.className = "bd";
+      bd.innerHTML =
+        '<span class="tag">' + E.tagName(r.tag) + "</span>" +
+        '<div class="tt">' + esc(r.title || "（没说是什么事）") + "</div>" +
+        '<div class="at' + (past ? " now" : "") + '">' + whenText(r.at) + (past ? " · 已经过了" : "") + "</div>";
+
+      var ops = document.createElement("div");
+      ops.className = "ops";
+
+      var sw = document.createElement("button");
+      sw.type = "button";
+      sw.textContent = r.on ? "开着" : "关着";
+      sw.setAttribute("aria-pressed", String(!!r.on));
+      sw.addEventListener("click", function () {
+        E.toggleReminder(r.id, !r.on);
+        paintList();
+        toast(!r.on ? "这条开着" : "这条先关着");
+      });
+
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "del";
+      del.textContent = "删掉";
+      del.addEventListener("click", function () {
+        pendingDel = r;
+        document.getElementById("askDelTx").textContent =
+          "「" + (r.title || "这条提醒") + "」删掉以后就不再提醒了。";
+        document.getElementById("askDel").classList.add("on");
+      });
+
+      ops.appendChild(sw);
+      ops.appendChild(del);
+      row.appendChild(bd);
+      row.appendChild(ops);
+      box.appendChild(row);
+    });
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  var pendingDel = null;
+  document.getElementById("delNo").addEventListener("click", function () {
+    pendingDel = null;
+    document.getElementById("askDel").classList.remove("on");
+  });
+  document.getElementById("delYes").addEventListener("click", function () {
+    if (pendingDel) E.delReminder(pendingDel.id);
+    pendingDel = null;
+    document.getElementById("askDel").classList.remove("on");
+    paintList();
+    toast("删掉了");
+  });
+
+  /* ── 新增 ─────────────────────────────────────────── */
+  var pick = { tag: "med", day: 0, time: "08:00" };
+
+  function paintTags() {
+    var g = document.getElementById("tagGrid");
+    g.innerHTML = "";
+    E.TAGS.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.dataset.v = t.key;
+      b.innerHTML = t.name + '<span style="display:block;font-size:var(--fs-sm);color:var(--ink-2);margin-top:2px">' + t.hint + "</span>";
+      b.setAttribute("aria-pressed", String(t.key === pick.tag));
+      g.appendChild(b);
+    });
+  }
+
+  function paintQuick() {
+    [].forEach.call(document.getElementById("dayQuick").children, function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.v) === pick.day));
+    });
+    [].forEach.call(document.getElementById("timeQuick").children, function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.v === pick.time));
+    });
+  }
+
+  function setDay(d) {
+    pick.day = d;
+    var t = new Date();
+    t.setDate(t.getDate() + d);
+    document.getElementById("atDate").value = E.ymd(t);
+    paintQuick();
+  }
+
+  function openDr() {
+    pick = { tag: "med", day: 0, time: "08:00" };
+    document.getElementById("tt").value = "";
+    document.getElementById("tt").placeholder = "比如：早上吃降压药";
+    setDay(0);
+    document.getElementById("atTime").value = "08:00";
+    paintTags();
+    paintQuick();
+    document.getElementById("dr").classList.add("on");
+  }
+
+  document.getElementById("add").addEventListener("click", openDr);
+  document.getElementById("drCancel").addEventListener("click", function () {
+    document.getElementById("dr").classList.remove("on");
+  });
+
+  document.getElementById("tagGrid").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    pick.tag = b.dataset.v;
+    paintTags();
+    var hint = "";
+    E.TAGS.forEach(function (t) { if (t.key === pick.tag) hint = t.hint; });
+    document.getElementById("tt").placeholder = "比如：" + (hint || "一件事");
+    // 选了「天气」就把人往上面的开关带一句：天气提醒不是一条一条加的
+    if (pick.tag === "weather") toast("天气是每天到点提醒，在页面最上面那两块开关里");
+  });
+
+  document.getElementById("dayQuick").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    setDay(Number(b.dataset.v));
+  });
+  document.getElementById("atDate").addEventListener("change", function () {
+    pick.day = null;
+    paintQuick();
+  });
+  document.getElementById("timeQuick").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    pick.time = b.dataset.v;
+    document.getElementById("atTime").value = pick.time;
+    paintQuick();
+  });
+  document.getElementById("atTime").addEventListener("change", function () {
+    pick.time = this.value || "08:00";
+    paintQuick();
+  });
+
+  document.getElementById("drSave").addEventListener("click", function () {
+    var title = document.getElementById("tt").value.trim();
+    var date = document.getElementById("atDate").value;
+    var time = document.getElementById("atTime").value;
+    if (!title) { toast("先说一句要提醒什么"); document.getElementById("tt").focus(); return; }
+    if (!date) { toast("挑个日子"); return; }
+    if (!time) { toast("挑个几点"); return; }
+    var at = date + "T" + time;
+    var t = new Date(at);
+    if (!isNaN(t.getTime()) && t.getTime() < Date.now() - 60000) {
+      toast("这个时间已经过了，换个晚一点的");
+      return;
+    }
+    E.addReminder({ tag: pick.tag, title: title, at: at });
+    document.getElementById("dr").classList.remove("on");
+    paintList();
+    toast("记上了，" + whenText(at) + "告诉您");
+    setTimeout(function () {
+      if ((localStorage.getItem("ylzs_speak") || "on") === "on") {
+        YL.speak("记上了。" + whenText(at) + "，我提醒您。", {});
+      }
+    }, 220);
+  });
+
+  /* ── 到点让小包来说（2026-11-22）─────────────────────
+     「记着」和「来告诉您」是两件事：有人只要前者（自己会看列表），
+     有人要后者（记性不好，需要人喊一声）。所以给一个开关，不写死。 */
+  function paintNt() {
+    var st = E.read();
+    [].forEach.call(document.getElementById("ntSw").children, function (b) {
+      b.setAttribute("aria-pressed", String((b.dataset.v === "on") === !!st.notifyOn));
+    });
+  }
+  document.getElementById("ntSw").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    E.write({ notifyOn: b.dataset.v === "on" });
+    paintNt();
+    toast(b.dataset.v === "on" ? "到点小包会来跟您说" : "记着，但不来打扰您");
+  });
+
+  /* ── 天气读数（2026-11-22 接上真数据）─────────────────
+     说哪一天由提醒时间决定：早上那次说「今天」，晚上那次说「明天」。
+     晚上提醒今天没意义，早上提醒明天也没意义 —— 这一条不对，
+     提醒就等于废的。
+     取不到就明说取不到，绝不填一个假温度。 */
+  function paintWeather() {
+    var box = document.getElementById("wxbox");
+    E.weather().then(function (d) {
+      if (!d || !d.ok) {
+        box.innerHTML =
+          '<p class="wxfail"><b>这会儿没取到天气</b>' +
+          "不是您手机的问题，是我们这边没连上。到点它只会说「您出门看一眼天气」，" +
+          "不会瞎猜一个温度给您。</p>";
+        return;
+      }
+      var st = E.read();
+      var h = parseInt(String(st.weatherAt || "19:00").slice(0, 2), 10);
+      var which = h < 12 ? "today" : "tomorrow";
+      var day = d[which];
+      if (!day) return;
+      var label = which === "today" ? "今天" : "明天";
+      var say = (d.say && d.say[which]) || "";
+      /* 今天白天的那两个数在中央气象台会置空（过了白天就没有最高温），
+         这时只报实时温度，不硬凑一个「3 到 null 度」。 */
+      var nums = (day.tmax != null && day.tmin != null)
+        ? day.tmin + " 到 " + day.tmax + " 度"
+        : (day.now != null ? "现在 " + day.now + " 度" : "");
+      var wet = day.wet ? " · 会下雨雪" : (day.rain >= 30 ? " · 可能有雨" : " · 不下雨");
+      box.innerHTML =
+        '<div class="wxline"><b>' + label + " " + day.text + "</b>" +
+          "<span>" + nums + wet + "</span></div>" +
+        '<p class="wxsay"><span class="q">到点它这么说：</span>「' + say + "」</p>" +
+        '<p class="meta" style="margin:2px 0 0;font-size:var(--fs-sm)">数据来自 ' +
+          (d.src || "中央气象台") + " · 取于 " + (d.at || "") + "</p>" +
+        '<div class="wxrow2"><button type="button" id="wxRe">再看一眼</button></div>';
+
+      document.getElementById("wxRe").addEventListener("click", function () {
+        try { localStorage.removeItem("ylzs_wx_cache"); } catch (e) {}
+        box.innerHTML = '<p class="wxfail">正在看一眼…</p>';
+        paintWeather();
+      });
+    });
+  }
+
+  paintNt();
+  paintWx();
+  paintList();
+  paintWeather();
+})();
+</script>
+</body>
+</html>

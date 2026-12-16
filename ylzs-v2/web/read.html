@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>看官方原文 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 这一页解决的是「点进去看不见」。
+     官网是电脑版排版：字号 14px、行高 1.6，手机上要两只手放大才看得清。
+     所以正文由后端抓回来，用我们自己的字号重排；出处、原文链接一条不少。
+
+     排版只做三件事：标题大字、段落隔开、行高放宽。
+     不加侧栏、不加推荐、不加「相关阅读」—— 老人只需要看完这一篇。 */
+
+  .srcline {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: var(--fs-sm); color: var(--ink-2);
+    padding: 10px 2px 0;
+  }
+  /* 同一类毛病（2026-12-14 一并补）：上面写了 display:flex，
+     下面用 hidden 收就收不住，`来源`那一条会留一行空壳。 */
+  .srcline[hidden] { display: none; }
+  .srcline .badge {
+    flex: 0 0 auto; padding: 2px 8px; border-radius: 7px;
+    background: #e8f3ec; color: #1d6b3f; font-weight: 800; font-size: var(--fs-sm);
+  }
+
+  h2.atitle {
+    margin: 10px 2px 4px; font-size: var(--fs-lg); line-height: 1.45;
+    font-weight: 800; word-break: break-word;
+  }
+
+  .body { padding-top: 4px; }
+  .body p {
+    margin: 0 0 16px; font-size: var(--fs-base); line-height: 1.95;
+    /* 老人一口气读长句会串行，段间距给足比什么都管用 */
+    word-break: break-word; text-align: justify;
+  }
+  .body p:last-child { margin-bottom: 0; }
+
+  .wait { padding: 22px 2px; color: var(--ink-2); line-height: 1.8; font-size: var(--fs-base); }
+
+  .fail { display: flex; flex-direction: column; gap: 12px; padding: 8px 2px; }
+  .fail b { font-size: var(--fs-base); }
+  .fail span { color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.7; }
+  .fail .btn { min-height: var(--tap); }
+
+  .foot { margin: 20px 2px 0; padding-top: 14px; border-top: 1px solid var(--line);
+          font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.75; }
+  .foot .btn { margin-top: 10px; min-height: var(--tap); width: 100%; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>小包念给您听</h1>
+    <button class="iconbtn" id="spk" aria-pressed="true" aria-label="语音播报开关">🔊</button>
+  </header>
+
+  <main class="page">
+    <div class="srcline" id="srcline" hidden>
+      <span class="badge">官方原文</span>
+      <span id="src" class="meta" style="margin:0"></span>
+    </div>
+
+    <div id="wrap">
+      <div class="wait" id="wait">正在从官网取这一篇，稍等一下…</div>
+    </div>
+  </main>
+
+</div>
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search);
+  var url = (qs.get("u") || "").trim();
+  var wrap = document.getElementById("wrap");
+  var srcline = document.getElementById("srcline");
+  var srcEl = document.getElementById("src");
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* 官方原网页：走「看官网」那一页（有嵌不进去的降级卡），
+     不在这一页直接 window.open —— 老人分不清哪个是浏览器哪个是小包。 */
+  function officialHref() {
+    return "browse.html?url=" + encodeURIComponent(url) +
+           "&name=" + encodeURIComponent("官方原文") + "&official=1" +
+           (window.YL_V ? "&v=" + window.YL_V : "");
+  }
+
+  function fail(why) {
+    srcline.hidden = true;
+    wrap.innerHTML =
+      '<div class="fail">' +
+        '<b>这一篇没能取下来</b>' +
+        '<span>' + esc(why || "官网这会儿没应答") + '。</span>' +
+        '<button class="btn primary" id="goOff" type="button">看官方原网页</button>' +
+        '<button class="btn" id="again" type="button">再试一次</button>' +
+      '</div>';
+    document.getElementById("goOff").addEventListener("click", function () {
+      location.href = officialHref();
+    });
+    document.getElementById("again").addEventListener("click", function () {
+      wrap.innerHTML = '<div class="wait">再取一次…</div>';
+      load();
+    });
+  }
+
+  function paint(d) {
+    srcline.hidden = false;
+    /* 出处写全：谁发的、什么时候取的。老人不需要，材料里要能指着说话。 */
+    srcEl.textContent = d.src + (d.org ? "（" + d.org + "）" : "") +
+                        " · 取于 " + (d.at || "");
+
+    var html = '<h2 class="atitle">' + esc(d.title) + '</h2>' +
+               '<div class="card body">';
+    (d.paras || []).forEach(function (p) {
+      html += "<p>" + esc(p) + "</p>";
+    });
+    html += "</div>" +
+            '<div class="foot">' +
+              '这一篇是 <b>' + esc(d.src) + '</b> 的原文，小包只是把它排成了大字。' +
+              '<button class="btn" id="goOff2" type="button">看官方原网页</button>' +
+            '</div>';
+    wrap.innerHTML = html;
+    document.getElementById("goOff2").addEventListener("click", function () {
+      location.href = officialHref();
+    });
+
+    var spkOn = (window.YL_LS ? YL_LS.get("ylzs_speak") : "on") !== "off";
+    if (spkOn && window.YL && YL.speak) {
+      YL.speak(d.title + "。" + (d.paras || []).slice(0, 2).join(""));
+    }
+  }
+
+  async function load() {
+    if (!url) { fail("没带文章网址"); return; }
+    var d = await YL.req("/api/v2/read?u=" + encodeURIComponent(url));
+    if (!d || d.__err) { fail(d && d.__err); return; }
+    if (!d.ok) { fail(d.why); return; }
+    paint(d);
+  }
+
+  document.getElementById("back").addEventListener("click", function () {
+    history.length > 1 ? history.back() : (location.href = "elf.html");
+  });
+
+  var speechOn = (YL_LS.get("ylzs_speak") || "on") === "on";
+  var spk = document.getElementById("spk");
+  spk.setAttribute("aria-pressed", String(speechOn));
+  spk.innerHTML = '<span class="svgi" data-ic="speaker" aria-hidden="true"></span>';
+  spk.addEventListener("click", function () {
+    speechOn = !speechOn;
+    YL_LS.set("ylzs_speak", speechOn ? "on" : "off");
+    spk.setAttribute("aria-pressed", String(speechOn));
+    spk.innerHTML = '<span class="svgi" data-ic="speaker" aria-hidden="true"></span>';
+    if (!speechOn) YL.speakStop();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

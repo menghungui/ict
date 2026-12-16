@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>生活常识 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* ── 这一页是干什么的 ────────────────────────────────────
+     用户 2026-11-24 原话：「老人迷信偏方的多……一定要有对应解法，
+     按官方给的科学知识进行科普……ai 说的话必须让他们自己给出依据，
+     给出回复依据对应的官网网址。」
+
+     所以这一页不是「科普文章」，是**一张能带走的单子**：
+     每条只有三样东西 —— 这个法子错在哪、该这么办、依据是哪家单位。
+     没有来源的条目一条都不往里放（factbook.py 里没有 src 的条目进不来）。
+
+     为什么要有这一页：聊天里的回答说完就滚上去了。老人想问第二次，
+     得再说一遍同一个问题。手册是给他自己翻的。 */
+
+  .lead {
+    font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.75;
+  }
+  .lead b { color: var(--ink); font-weight: 800; }
+
+  /* 分类导航：五个横向可滚的胶囊。
+     不做折叠——折叠起来老人不知道底下有东西；宁可让他一路滑下去。
+     两条约束都是截图量出来的（2026-11-24 第一次截，导航被压成一条缝）：
+       ① `flex: 0 0 auto` —— .page 是 flex 列，不写这个它会被压缩到只剩边框
+       ② 不用负 margin 铺满 —— 负 margin 让它溢出 .page 的裁切区，两边被切掉 */
+  .catnav {
+    flex: 0 0 auto;
+    display: flex; gap: 8px; overflow-x: auto;
+    padding: 2px 0 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .catnav::-webkit-scrollbar { display: none; }
+  .catnav a {
+    flex: 0 0 auto; display: inline-flex; align-items: center;
+    min-height: 52px; padding: 0 16px;
+    border-radius: 26px; border: 1.5px solid var(--line-2);
+    background: var(--card); color: var(--ink);
+    font-size: var(--fs-sm); font-weight: 800; text-decoration: none;
+    box-shadow: 0 3px 0 -1px var(--line-3); white-space: nowrap;
+  }
+  .catnav a:active { transform: translateY(2px); box-shadow: none; }
+
+  .cathead {
+    margin: 26px 2px 0; padding-bottom: 8px;
+    border-bottom: 2px solid var(--line-2);
+    font-size: var(--fs-lg); font-weight: 900;
+  }
+
+  .fact { padding: 18px 0; border-bottom: 1px solid var(--line-3); }
+  .fact:last-child { border-bottom: none; }
+  .fmyth {
+    font-size: var(--fs-base); font-weight: 900; line-height: 1.5;
+    /* 标题本身就是要被否掉的那个说法，所以前面加一道短竖线，
+       一眼看出「这是您听来的那句」，不是我们的结论。 */
+    padding-left: 12px; border-left: 4px solid var(--warn-line);
+  }
+  .fwrong {
+    margin-top: 10px; font-size: var(--fs-sm); color: var(--ink-2);
+    line-height: 1.7;
+  }
+  .fmore {
+    margin-top: 8px; font-size: var(--fs-sm); color: var(--ink-2);
+    line-height: 1.7; padding: 8px 10px; border-radius: 8px;
+    background: var(--line-3);
+  }
+  .fdo { margin-top: 12px; }
+  .fdo .lab { font-size: var(--fs-sm); font-weight: 900; letter-spacing: .5px; }
+  .fstep {
+    display: flex; gap: 8px; margin-top: 8px;
+    font-size: var(--fs-base); line-height: 1.65;
+  }
+  .fstep .n {
+    flex: 0 0 auto; width: 1.7em; font-weight: 900; color: var(--ink-2);
+  }
+  .fcall {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    border: 1.5px dashed var(--line-2);
+    font-size: var(--fs-sm); font-weight: 700; line-height: 1.6;
+  }
+  .fsrc {
+    margin-top: 12px; padding-top: 10px;
+    border-top: 1px dashed var(--line-3);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .fsrc .row { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+  .fsrc .tag {
+    display: inline-block; margin-right: 6px; padding: 1px 7px;
+    border-radius: 5px; background: var(--line-3); color: var(--ink-2);
+    font-weight: 800; font-size: calc(var(--fs-sm) - 2px);
+  }
+  .fsrc a {
+    align-self: flex-start; display: inline-flex; align-items: center;
+    min-height: 48px; padding: 0 18px; border-radius: 10px;
+    border: 1.5px solid var(--line-2); background: var(--card);
+    color: var(--ink); font-size: var(--fs-sm); font-weight: 800;
+    text-decoration: none; box-shadow: 0 3px 0 -1px var(--line-3);
+  }
+  .fsrc a:active { transform: translateY(2px); box-shadow: none; }
+
+  .hot { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+  .hot .h {
+    display: flex; align-items: baseline; gap: 10px;
+    font-size: var(--fs-base);
+  }
+  .hot .h b { font-size: var(--fs-lg); font-weight: 900; min-width: 4.2em; }
+  .hot .h span { color: var(--ink-2); font-size: var(--fs-sm); }
+
+  .empty { padding: 24px 2px; font-size: var(--fs-base); color: var(--ink-2); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>生活常识</h1>
+    <button class="iconbtn ghost" tabindex="-1" aria-hidden="true">…</button>
+  </header>
+
+  <main class="page">
+
+    <div class="card">
+      <div class="lead">
+        这一页写的是<b>老人常听来的法子</b>，和<b>官方的正规做法</b>对照着看。<br>
+        每一条底下都写着依据是哪家单位、官网在哪儿 —— <b>不是我编的</b>。
+        您要是看到没写出处的一条，那就是我们漏了，别信。
+      </div>
+    </div>
+
+    <nav class="catnav" id="catnav" aria-label="分类"></nav>
+
+    <div id="body"><div class="empty">正在取…</div></div>
+
+    <div class="card" id="hotcard" hidden>
+      <div class="section-title" style="margin:0">该打哪个电话</div>
+      <div class="hot" id="hot"></div>
+      <div class="lead" style="margin-top:14px">
+        电话打不通也别急，隔一会儿再打。急的事一律先打 120。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="lead">
+        <b>这一页不是大夫。</b>看完该去医院的还是要去医院 ——
+        我们只帮您把「别做什么」说清楚，看片子、开药那些得大夫来。
+      </div>
+    </div>
+
+    <div class="foot">条目来自国家疾控、国家药监局、中医药局、人社部、司法部等单位的公开页面。</div>
+
+  </main>
+
+  <nav class="tabbar">
+    <a href="community.html?v=__V__"><span class="k">🏘</span>社区</a>
+    <a href="chat.html?v=__V__"><span class="k">💬</span>小智</a>
+    <a href="me.html?v=__V__"><span class="k">👤</span>我的</a>
+  </nav>
+
+</div>
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  var body = document.getElementById("body");
+  var nav = document.getElementById("catnav");
+  var MARK = "①②③④⑤";
+
+  document.getElementById("back").addEventListener("click", function () {
+    if (history.length > 1) history.back();
+    else location.href = "chat.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+  });
+
+  /* 正文里的 **粗体 **：后端写文案时用 ** ** 标出最要紧的半句。
+     chat.html 那边由 app.js 的 textBold 处理，这一页原来直接用 textContent，
+     结果星号原样露在屏幕上（「**凉水冲 15 到 20 分钟**」）—— 截图才发现。
+     这里用 DOM 拼，不用 innerHTML：内容虽然是我们自己的后端给的，
+     但少一条拼字符串的口子，就少一个以后说不清的地方。 */
+  function rich(s) {
+    var f = document.createDocumentFragment();
+    String(s == null ? "" : s).split(/(\*\*[^*]+\*\*)/).forEach(function (part) {
+      if (!part) return;
+      if (part.length > 4 && part.slice(0, 2) === "**" && part.slice(-2) === "**") {
+        var b = document.createElement("b");
+        b.textContent = part.slice(2, -2);
+        f.appendChild(b);
+      } else {
+        f.appendChild(document.createTextNode(part));
+      }
+    });
+    return f;
+  }
+
+  function txt(cls, s) {
+    var d = document.createElement("div");
+    d.className = cls;
+    d.appendChild(rich(s));
+    return d;
+  }
+
+  function fact(it) {
+    var w = document.createElement("div");
+    w.className = "fact";
+    w.id = "k-" + it.k;
+
+    w.appendChild(txt("fmyth", it.myth));
+    if (it.wrong) w.appendChild(txt("fwrong", it.wrong));
+    if (it.more) w.appendChild(txt("fmore", it.more));
+
+    var doBox = document.createElement("div");
+    doBox.className = "fdo";
+    doBox.appendChild(txt("lab", "该这么办"));
+    (it.right || []).forEach(function (s, i) {
+      var row = document.createElement("div");
+      row.className = "fstep";
+      row.appendChild(txt("n", MARK.charAt(i) || "·"));
+      row.appendChild(txt("t", s));
+      doBox.appendChild(row);
+    });
+    w.appendChild(doBox);
+
+    if (it.call) w.appendChild(txt("fcall", it.call));
+
+    var src = document.createElement("div");
+    src.className = "fsrc";
+    var row = document.createElement("div");
+    row.className = "row";
+    var tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = "依据";
+    row.appendChild(tag);
+    // 「依据」后面跟机构名 + 法规名（有才给），格式和聊天里的那一行完全一致，
+    // 老人在两个地方看到同一个形状，才认得出这是「出处」而不是我接着说的话。
+    row.appendChild(document.createTextNode(it.org + (it.why ? "：《" + it.why + "》" : "")));
+    src.appendChild(row);
+
+    if (it.url) {
+      var a = document.createElement("a");
+      a.href = "browse.html?url=" + encodeURIComponent(it.url) +
+               "&name=" + encodeURIComponent(it.org) + "&official=1" +
+               (window.YL_V ? "&v=" + window.YL_V : "");
+      a.textContent = "看官网原文";
+      src.appendChild(a);
+    }
+    w.appendChild(src);
+    return w;
+  }
+
+  function paint(d) {
+    body.innerHTML = "";
+    (d.cats || []).forEach(function (g) {
+      var h = txt("cathead", g.title);
+      h.id = "cat-" + g.cat;
+      body.appendChild(h);
+
+      var link = document.createElement("a");
+      link.href = "#cat-" + g.cat;
+      link.textContent = g.title;
+      nav.appendChild(link);
+
+      (g.items || []).forEach(function (it) { body.appendChild(fact(it)); });
+    });
+
+    var hot = document.getElementById("hot");
+    (d.hotlines || []).forEach(function (h) {
+      var row = document.createElement("div");
+      row.className = "h";
+      var b = document.createElement("b");
+      b.textContent = h.n;
+      row.appendChild(b);
+      var sp = document.createElement("span");
+      sp.textContent = h.what;
+      row.appendChild(sp);
+      hot.appendChild(row);
+    });
+    document.getElementById("hotcard").hidden = !(d.hotlines || []).length;
+  }
+
+  /* api 前缀：和 app.js 一个口径（?api= 可以指到别的后端，联调时用）。
+     默认空串＝同源，线上 nginx 把 /api/v2 转到 8011。 */
+  var API = new URLSearchParams(location.search).get("api") || "";
+
+  fetch(API + "/api/v2/facts")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !d.cats || !d.cats.length) throw new Error("empty");
+      paint(d);
+    })
+    .catch(function () {
+      /* 取不到就明说，不塞一份假数据进来。
+         这一页最怕的是「看起来有内容，其实是我们编的」——
+         那正好是用户要求里最不能犯的那一条。 */
+      body.innerHTML = "";
+      var e = document.createElement("div");
+      e.className = "empty";
+      e.textContent = "这一页要联网才能看全。这会儿没连上，您先问小智，它那儿也有同一份。";
+      body.appendChild(e);
+    });
+})();
+</script>
+</body>
+</html>

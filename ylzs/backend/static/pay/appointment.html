@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>预约挂号</title>
+<link rel="stylesheet" href="common.css">
+</head>
+<body>
+
+<div class="topbar">
+  <button class="back" onclick="history.length>1?history.back():window.close()" aria-label="返回">←</button>
+  <h1>预约挂号</h1>
+</div>
+
+<div id="stage">
+  <div class="card">
+    <span class="label">就诊人</span>
+    <div class="value">张桂兰　女　72 岁</div>
+    <div class="hint">身份证 4101 ****  ****  0627　医保卡已绑定</div>
+  </div>
+
+  <div class="card">
+    <span class="label">选科室</span>
+    <div class="row on" data-dept="心血管内科">
+      <div>
+        <div class="name">心血管内科</div>
+        <div class="desc">头晕、血压高、心慌</div>
+      </div>
+      <button class="pick">选它</button>
+    </div>
+    <div class="row" data-dept="神经内科">
+      <div>
+        <div class="name">神经内科</div>
+        <div class="desc">头晕、手麻、睡不好</div>
+      </div>
+      <button class="pick">选它</button>
+    </div>
+    <div class="row" data-dept="中医科">
+      <div>
+        <div class="name">中医科</div>
+        <div class="desc">调理、乏力、胃口差</div>
+      </div>
+      <button class="pick">选它</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="label">选时间</span>
+    <div class="choices" id="slots">
+      <button class="choice on" data-v="明天上午 9:00">明天 9:00</button>
+      <button class="choice" data-v="明天下午 3:00">明天 15:00</button>
+      <button class="choice" data-v="后天上午 9:30">后天 9:30</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="btn" onclick="book()">确认预约</button>
+  </div>
+
+  <div class="tip">
+    这个页面是演示页面，不会真的挂上号。真实使用时，这里接医院官方挂号平台。
+  </div>
+</div>
+
+<div id="doneBox" class="done">
+  <div class="mark">✓</div>
+  <div class="big">预约成功</div>
+  <div class="sub" id="doneDept">心血管内科　明天上午 9:00</div>
+  <div class="sub">郑州市第一人民医院　门诊楼 3 楼</div>
+  <div class="sub">带好医保卡，提前 15 分钟到</div>
+  <button class="btn ghost" onclick="history.length>1?history.back():window.close()">返回小智</button>
+</div>
+
+<div class="footer-note">银龄智声 · 生活办事演示页</div>
+
+<script>
+  var dept = "心血管内科";
+  var slot = "明天上午 9:00";
+
+  document.querySelectorAll(".row").forEach(function (row) {
+    row.addEventListener("click", function () {
+      document.querySelectorAll(".row").forEach(function (r) { r.classList.remove("on"); });
+      this.classList.add("on");
+      dept = this.dataset.dept;
+    });
+  });
+
+  document.getElementById("slots").addEventListener("click", function (e) {
+    var btn = e.target.closest(".choice");
+    if (!btn) return;
+    [].forEach.call(this.children, function (c) { c.classList.remove("on"); });
+    btn.classList.add("on");
+    slot = btn.dataset.v;
+  });
+
+  function book() {
+    document.getElementById("stage").style.display = "none";
+    document.getElementById("doneDept").textContent = dept + "　" + slot;
+    document.getElementById("doneBox").classList.add("show");
+    window.scrollTo(0, 0);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "小智陪同画中画验证"
+    },
+    {
+      "name": "ability_desc",
+      "value": "小智陪同"
+    },
+    {
+      "name": "ability_label",
+      "value": "小智陪同"
+    },
+    {
+      "name": "reason_mic",
+      "value": "小智要靠麦克风听您说话，才能陪您办事"
+    },
+    {
+      "name": "form_label",
+      "value": "小智卡片"
+    },
+    {
+      "name": "form_ability_desc",
+      "value": "桌面上点一下就能跟小智说话"
+    },
+    {
+      "name": "form_display_name",
+      "value": "小智"
+    },
+    {
+      "name": "form_desc",
+      "value": "桌面上留一格，点一下就能说话"
+    }
+  ]
+}

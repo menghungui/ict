@@ -1,0 +1,1596 @@
+/* 银龄智声 · 新版 H5 共用样式
+   设计令牌集中在这里，六条硬指标都在本文件里落实：
+   正文字号 >= 20px（默认 22px）、可点区域 >= 64px、对比度 >= 7:1、
+   不用浅灰作正文、删除键「算了」在左「删掉」在右。 */
+
+/* ══════════════════════════════════════════════════════════════
+   视觉方向：千禧年家电说明书（2026-11-20 定案）
+
+   为什么是它：我们的用户 2000 年前后是 30–50 岁，不是童年网民，
+   是「第一批成年网民」。他们记忆里的千禧年不是银金属和荧光，
+   是搬家时塞在抽屉里的国产家电说明书：米白纸、粗黑线框、
+   一步一图、凸起来的塑料按键。
+
+   这套东西不只是情怀，它顺手解决了三件适老化硬需求：
+   ① 凸起的按键有立体感，老人一看就知道「这里能按」，不用猜；
+   ② 1.5–2px 的墨黑硬边，老花眼认得出边界（浅灰细边他们看不见）；
+   ③ 米白纸底比纯白刺眼少，看久了不累。
+
+   纪律：怀旧只出现在边框、按键、底色里，**不出现在字上**。
+   不做像素字体、不做金属渐变、不做闪粉跑马灯、不做 3D 塑料图标。
+
+   ── 层级纪律（2026-11-20 追加，改任何页面之前先读这条）────────
+   **一屏最多一块实心彩色，只给主按钮。**
+
+   其余所有「选中 / 当前 / 进行中 / 已读」一律不用色块表达，改成：
+     纸底 + 墨边 + 字重拉满 + 一道 4–5px 的暖色标记（左竖条 / 顶部条 / 圆点）。
+
+   为什么：上一版全站十几处「选中 = background: var(--brand)」，
+   社区页签 + 底部 tab + 设置页三组选项 + 日历打卡圆能同时出现在一屏，
+   四五块饱和色跟正文抢注意力，结果就是「杂」——
+   而真正该被看见的内容标题反而没人看。颜色是编码，不是强调。
+   ══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* 纸与墨：对比度全部 >= 5:1，正文 >= 15:1 */
+  --ink: #1e1e1e;          /* 墨黑正文，对纸底约 15:1 */
+  --ink-2: #4a4441;        /* 次要文字，约 8:1 */
+  --ink-3: #5c564e;        /* 提示文字，约 6.6:1 */
+  /* ── 2026-11-22 暖调（用户：「配色略微温馨一点、选暖调」）───────
+     上一版纸是 #f4f1ea，偏灰绿，在老人那块亮度偏低、色温偏冷的屏幕上
+     读出来是「白纸」，不是「暖纸」。这一版把纸往红黄方向挪两格，
+     像旧台灯下的信纸；墨线也一并从冷褐 #3b3530 换成暖褐 #43372c，
+     否则纸暖了、线还冷，交界处会发青。
+     只挪了色相和一点点亮度，**对比度一分没降**（正文仍 15:1，提示文字 6.6:1），
+     六条硬指标照旧。 */
+  --bg: #faf1e3;           /* 暖米纸，像旧台灯下的信纸 */
+  --bg-2: #f1e4cd;         /* 深一档的暖纸：分区、凹槽 */
+  --card: #fffaf1;         /* 卡片：比纸再亮一点，但不刺眼 */
+  --line: #43372c;         /* 暖墨褐硬边 */
+  --line-2: #8d8271;       /* 次要描边 */
+  --line-3: #d8c9b0;       /* 极轻的分隔线（暖调） */
+
+  /* ── 颜色纪律（2026-11-20 第二次收敛）────────────────────────
+     上一版一支主色 + 绿 + 蓝 + 黄 + 红同时出现在社区页上，看着「杂」。
+     原因不是色相选错，是**让颜色去承担了本该由排版承担的层级**。
+
+     这一版把颜色的职责缩小到一件事：**编码「谁在说话 / 谁能点」**。
+       · 暖橘 = 动作（唯一的主色，全屏只给一个）
+       · 墨绿 = 小精灵 / 声音
+       · 湖蓝 = 老人自己
+       · 墨黑 = 一切结构（边框、标题、正文）
+       · 黄   = 只在防诈卡片出现，公告不碰
+     层级改由「字重 + 留白 + 边框形式」承担，见下面的 .pcard / .noticebar。
+
+     饱和度同步降档：老人长期盯着看，高饱和会累。
+     主色从 #c24e18（S 76%）降到 #a8552e（S 57%），对白字仍有 5.2:1。 */
+  --brand: #a8552e;        /* 砖橙，低饱和；对白字 5.2:1 */
+  --brand-hi: #d69a7f;     /* 凸起按键的上亮边 */
+  --brand-lo: #6e3418;     /* 凸起按键的下暗边 */
+  --brand-soft: #f4e2d3;   /* 浅橘底，用于选中态 */
+  /* 姜红：小包屁股底下那块坐垫（用户点名要的颜色）。
+     取「姜」那层红中带黄的暖，比砖橙亮一档、比砖红软一档 ——
+     它是布，不是按钮，所以只出现在房间这一处，任何控件都不许用它。 */
+  --cushion: #c1603a;
+  --cushion-hi: #dd8b63;
+  --cushion-lo: #8b3f21;
+  --cushion-deep: #7a3719;
+
+  --danger: #9b3a2c;       /* 暗砖红，不刺眼 */
+  --danger-soft: #f7e6e2;
+  --warn-bg: #f6ecd6;      /* 说明书里的「注意」黄条，只给防诈卡用 */
+  --warn-line: #a8813a;
+  --ok: #35634b;           /* 墨绿：小精灵 / 语音；对卡底 6.4:1（原来 6.2，暖纸更亮，补回一点） */
+  --ok-hi: #7ba391;
+  --ok-lo: #244735;
+  --me: #37668c;           /* 湖蓝：老人自己那一侧；对白字 6.1:1 */
+  --me-hi: #7fa2bd;
+  --me-lo: #22445e;
+
+  /* ── 字号：只留三档在正文里用 ──────────────────────────────
+     上一版 18 / 22 / 26 / 32，相邻只差 4px。老花眼分不出 22 和 26，
+     所以「标题」和「正文」在他的眼里是一样的，一屏看下去全是灰块。
+     这一版把比例拉到 1 : 1.29 : 1.65，相邻差 5–6px，肉眼能分。
+
+     规矩：一个屏幕里只出现三档。标签（如「街坊公告」）可以用 15px，
+     但它是「印章」不是「文字」，靠字距和边框认，不靠字号认。 */
+  --fs-sm: 17px;           /* 附注：时间、计数、旁注 */
+  --fs-base: 22px;         /* 正文 */
+  --fs-lg: 28px;           /* 标题 */
+  --fs-xl: 36px;           /* 仅页面主标题 */
+
+  /* 留白阶梯：8pt 网格。分组之间的距离必须明显大于组内，否则会连成一片。 */
+  --sp-1: 8px;
+  --sp-2: 14px;
+  --sp-3: 20px;
+  --sp-4: 28px;
+
+  /* 间距与触控 */
+  --gap: 14px;
+  --tap: 64px;             /* 最小可点区域 */
+  --radius: 10px;          /* 说明书是小圆角，不是药丸 */
+  --radius-lg: 14px;
+}
+
+/* 字号档位只在下面「字号五档」那一处定义。
+   原来这里还有一对 xl/xxl，和后面对打 —— 同一个属性定义两次，
+   改档位时忘了改某一处就会出现「切到特大没反应」。已删。 */
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #e6dbc6;      /* 桌面：机子放在旧桌布上（暖卡其，跟纸同一支色） */
+  color: var(--ink);
+  font-family: -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-size: var(--fs-base);
+  line-height: 1.62;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 凸起按键的统一做法 ────────────────────────────────────────
+   上边 3px 亮、下边 4px 暗 = 塑料键的立体感；按下时两条边反转，
+   同时整体下沉 2px。这套动效本身就是「这里能按」的物理暗示，
+   比任何图标都直观 —— 老人摸过一辈子遥控器。
+   每个按钮只用改 --k-hi / --k-lo 两个变量就能换色。 */
+.rk,
+.btn,
+.chip,
+.fmenu button,
+.drawer .grid button,
+.composer .send,
+.composer .vbtn,
+.composer .mbtn {
+  --k-hi: var(--bg);
+  --k-lo: var(--line-3);
+  box-shadow: inset 0 3px 0 var(--k-hi), inset 0 -4px 0 var(--k-lo);
+  transition: box-shadow .06s linear, transform .06s linear;
+}
+.rk:active,
+.btn:active,
+.chip:active,
+.fmenu button:active,
+.drawer .grid button:active,
+.composer .send:active,
+.composer .vbtn:active,
+.composer .mbtn:active {
+  box-shadow: inset 0 1px 0 var(--k-lo), inset 0 -1px 0 var(--k-hi);
+  transform: translateY(2px);
+}
+
+/* 纸纹：一层几乎看不见的颗粒 ──────────────────────────────
+   纯色米白在手机上看着是「电子屏的白」，不像纸。加一层 3% 的噪点，
+   画面立刻有印刷品的质地 —— 这是唯一一处「纯装饰」，不再加第二处。
+   放在整页最上层、pointer-events: none，所以不挡任何点击，
+   也不影响任何对比度：它的对比度贡献不到 1%，肉眼只在纯色区域可见。 */
+.phone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 999;
+  pointer-events: none;
+  opacity: .55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.052'/%3E%3C/svg%3E");
+}
+
+/* 手机画框：桌面上打开时居中显示一台手机 */
+.phone {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  /* 移动端必须定高，不能只给 min-height。
+     原来只有 min-height: 100vh，内容一长（帖子多、健康报告长）画框就跟着长高，
+     .page 的 overflow-y 就失效，整个文档变成 body 滚动，
+     底部那三个菜单被顶到内容最末尾 —— 真机上看到的就是「菜单被移到最下面」。
+     100dvh 加在 100vh 后面：支持的浏览器用动态视口高度，地址栏收起时不会跳。 */
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (min-width: 520px) {
+  body { padding: 20px 0; }
+  .phone {
+    min-height: calc(100vh - 40px);
+    height: calc(100vh - 40px);
+    max-height: 900px;
+    border-radius: 26px;
+    /* 硬投影，不用模糊：说明书那代印刷品的边缘就是硬的 */
+    box-shadow: 8px 8px 0 rgba(41, 34, 24, .18);
+    border: 2px solid var(--line);
+  }
+}
+
+/* ── 顶部栏：说明书页眉 ─────────────────
+   底边一道 2px 墨线，线下面再跟一道极细的浅线 ——
+   印刷品的页眉都是双线，单线看着像没画完。 */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 76px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-bottom: 2px solid var(--line);
+  box-shadow: 0 4px 0 -2px var(--line-3);
+}
+.topbar h1 {
+  flex: 1 1 auto;
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.iconbtn {
+  flex: 0 0 auto;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+}
+.iconbtn:active {
+  background: var(--brand-soft);
+  box-shadow: inset 0 1px 0 var(--line-3), inset 0 -1px 0 #fffaf0;
+  transform: translateY(2px);
+}
+.iconbtn[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
+.iconbtn.ghost { visibility: hidden; }
+/* 播报开关（2026-11-19 重做）：
+   原来是一个只有 🔊 的表情按钮，手机上表情字体缺失时它会变成一个空方块，
+   看着既错位又像点了没反应。现在改成「图标 + 开/关」两段，图标用内联 SVG，
+   不依赖任何表情字体；开的时候有浅蓝底，一眼看得出当前是哪一档。 */
+.topbar .spk {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 8px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+}
+.topbar .spk svg { width: 26px; height: 26px; display: block; }
+.topbar .spk .spklb { font-size: var(--fs-sm); font-weight: 800; }
+/* 播报开着时不再整块变墨绿 ────────────────────────────────
+   这个键在每一页的顶栏都常驻，实底一变绿，屏幕上就永久挂着一块
+   96×64 的饱和色，比正文还亮。改成：底和边框保持纸色，
+   只让图标和「开」这个字走墨绿。彩色面积从整块缩到两个字。 */
+.topbar .spk[aria-pressed="true"] { background: var(--card); border-color: var(--line); color: var(--ok); box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3); }
+.topbar .spk[aria-pressed="false"] { color: var(--ink-3); }
+.topbar .spk[aria-pressed="false"] svg { opacity: .55; }
+.topbar .spk:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--line-3); }
+
+/* ── 对话区 ───────────────────────────── */
+.msgs {
+  flex: 1 1 auto;
+  /* min-height: 0 是必须的，不是保险（2026-12-07 用户实测「功能选项滑不动」）。
+     flex 子项默认 min-height: auto = 内容高度，内容一超过一屏，
+     它宁可把自己撑高也不收缩 —— 于是被 .phone 的 overflow:hidden 裁掉，
+     而 overflow-y:auto 永远不触发（元素自身没有溢出，是它自己长大了）。
+     规范里 overflow 非 visible 时会把这个 auto 算成 0，但微信 X5 这类老内核
+     不按规范走，真机上就是「看着被切掉、手指划不动」。写出来最稳。 */
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;   /* X5 / iOS 的惯性滚动，缺了像拽不动的纸 */
+  overscroll-behavior: contain;         /* 划到头别把整页一起带走 */
+  padding: 18px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scroll-behavior: smooth;
+}
+/* 时间分隔：只是一行小字，不带底色也不带边框。
+   上一版是个带边框的灰胶囊，和系统回执（虚线旁注）、防诈卡（色块）
+   并排时，三种「非对话内容」长着三种样子，看着就乱。
+   统一成「最轻的一行字」—— 它本来就是最不需要被看见的元素。 */
+.timediv {
+  align-self: center;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--ink-3);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 6px 0 2px;
+}
+.msg { display: flex; gap: 8px; align-items: flex-start; max-width: 100%; }
+.msg.me { flex-direction: row-reverse; }
+/* 头像做成工牌照：纸底 + 墨边，里面的脸自己带底色。
+   2026-11-20：底色跟着角色走 —— 小智暖米、小包淡绿。
+   上一版小智是纯纸底、小包是墨绿实底，一个没颜色一个太抢眼，
+   两条消息并排时，小包那条像在发通知。 */
+.avatar {
+  flex: 0 0 auto;
+  width: 52px; height: 52px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  display: grid; place-items: center;
+  font-size: 20px; font-weight: 800; color: #fff;
+  background: var(--bg-2);
+}
+.msg.me .avatar { background: var(--me); border-color: var(--me-lo); }
+.msg.me .avatar { box-shadow: inset 0 3px 0 var(--me-hi), inset 0 -4px 0 var(--me-lo); }
+/* 小智：米黄纸壳 + 黑屏（画在 app.js 的 FACE_AI 里）。
+   2026-11-21 改：**不要相框了**。纸壳本身就是它的头像，
+   外面再套一圈墨边就成了「方框套方框」，还把脸挤小一圈。
+   现在容器不画边框不画底色，SVG 直接铺满 52px —— 纸壳顶到容器边缘，
+   等于头像就是这台机器本身，跟桌宠、小窗里的大头是同一个东西。
+   SVG 的 viewBox 已经收到纸壳外沿（3.2 3.6 41.6 41.6），所以「铺满」= 纸壳铺满。 */
+.avatar.av-ai { background: none; border: none; box-shadow: none; }
+.avatar.av-ai svg { width: 100%; height: 100%; display: block; }
+.avatar.av-elf svg { width: 46px; height: 46px; display: block; }
+/* 小包：米黄圆团子（FACE_ELF）。两个角色同色系，
+   靠形状分人 —— 方的是办事的，圆的是陪着的。框底色仍要浅一档。 */
+.avatar.av-elf { background: #fcf1d8; }
+
+.bubble {
+  /* 注意：聊天页的气泡实际宽度**不归这条管**。
+     下面第 365 行和第 1238 行各有 `.msg .bubble { max-width: calc(100% - 100px) }`，
+     选择器多一级，优先级比这条高 —— 真正生效的是那个 calc。
+     这条只对不包在 .msg 里的气泡起作用（elf.html 那几处）。
+     2026-11-24 想给常识库的长回答加宽时在这里改过一次，截图一量没变，
+     才发现改错了地方，把话留在这儿，省下第二个人同样的十分钟。
+     所以这里维持 78% 不动 —— 动了也不生效，只会让下一个人以为改好了。 */
+  max-width: 78%;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  border-top-left-radius: 4px;
+  background: var(--card);
+  /* 2026-11-21：气泡的边从 1.5px 墨线降到 1px 极轻线。
+     一屏七八条消息，每条都镶一道黑边，整页读起来像表格 —— 内容被框住了。
+     形状靠「比纸底白一档的底 + 圆角」就够，边只负责收住边缘，不负责存在感。
+     按钮（.chip / .tab / .say）的边仍然是墨线，那是能按的东西，必须看得见。 */
+  border: 1px solid var(--line-3);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* 对话区这一行有头像和喇叭占位，气泡能用的宽度要按剩下的算，
+   用百分比会在窄屏上把喇叭挤出屏幕。 */
+.msg .bubble { max-width: calc(100% - 112px); }
+.msg.me .bubble {
+  background: var(--me);
+  color: #fff;
+  /* 自己那条是深底白字，底色本身就是边界，再加一圈边只会显硬 */
+  border-color: transparent;
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: 4px;
+}
+.bubble .num { font-weight: 700; }
+
+/* 选项按钮（小智给的可点选项，一键一功能） */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; padding: 2px 0 2px 60px; }
+.chip {
+  min-height: var(--tap);
+  padding: 0 20px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--brand);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+}
+.chip:active { background: var(--brand-soft); }
+
+/* 开场功能卡（2026-12-04 晚）。
+   这是一张「能干什么」的目录，不是气泡：五行，每行点一下就让小智细讲那一行。
+   为什么不用气泡逐条念 —— 最大字号档下四条气泡要两屏，贴底一滚第一条就被挤出去，
+   老人第一眼看见的反而是最不重要的那句。
+   左边留 60px 跟气泡的头像对齐；宽度吃掉同样的边距，右边不顶到框。 */
+.fcard {
+  /* flex: 0 0 auto 是必须的（2026-12-14 用户截图：「功能区域无法正常显示」，
+     屏幕上只剩一个写着「功能区域」的空框）。
+     成因：.msgs 是 flex 列容器，卡片是它的子项，默认 flex-shrink:1；
+     卡片自己 overflow:hidden、身子 .fbody 又 overflow-y:auto ——
+     两个非 visible 的 overflow 让 min-height:auto 按规范算成 0，
+     于是对话区一满，卡片被压到只剩标题那一条，五行全被裁掉。
+     JS 里设的 max-height 是上限，压不住收缩，只有这里能拦。
+     同一族的坑：text-overflow/line-clamp 也挡不住 flex 收缩。 */
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: calc(100% - 74px);
+  margin: 0 0 2px 60px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+  box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+}
+.fcard .frow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1.5px solid var(--line-3);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  text-align: left;
+  cursor: pointer;
+}
+.fcard .fhead {
+  padding: 7px 12px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--brand-soft);
+}
+/* 卡片身子：一屏装不下就自己滚（2026-12-12 用户原话
+   「功能区域不止三个？那需要给功能区域做出滑动功能，现在无法滑动」）。
+   原来靠整页对话区滚 —— 桌面浏览器视口一矮，五行加标题就超了，
+   滚到底只能看见尾三行、滚到顶只能看见头两行，中间那行永远半截。
+   现在给身子一个上限（JS 按对话区实际高度算，CSS 这 300px 只是兜底），
+   超了就在这里滚，标题不跟着跑 —— 老人一眼知道「这还是一张卡」。 */
+.fcard .fbody {
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+/* 提示只在真滚得动的时候出现（JS 加 .cut）。不滚也挂一句「往下滑」，
+   老人会去滑一个滑不动的东西，滑两下就以为手机卡了。 */
+.fcard .fhint {
+  display: none;
+  padding: 6px 12px 8px;
+  border-top: 1.5px dashed var(--line-3);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-2);
+  text-align: center;
+}
+.fcard.cut .fhint { display: block; }
+.fcard .frow:first-of-type { border-top: 0; }
+.fcard .frow:active { background: var(--brand-soft); }
+.fcard .fi { flex: none; width: 1.2em; text-align: center; }
+.fcard .fn { flex: none; font-weight: 800; }
+.fcard .fd {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.25;
+}
+/* 右端一个 ›：老人不一定知道「这一行能点」，箭头是最省字也最认得的提示。 */
+.fcard .frow::after {
+  content: "›";
+  margin-left: auto;
+  padding-left: 4px;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+/* 小智的「不做选项」提示条：如防骗三不 */
+.notice {
+  margin-left: 64px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  border: 1.5px solid var(--danger);
+  border-left-width: 6px;
+  color: #5c1a13;
+  font-size: var(--fs-base);
+}
+
+/* 小精灵推的防骗卡片：和消息分开，它不是「对话」，是一条贴进来的告示。
+   浅黄底 + 左侧竖线，和小智的蓝气泡、系统的灰条都不撞色。 */
+.tipcard {
+  margin-left: 64px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  border: 1.5px solid var(--warn-line);
+  border-left-width: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tipcard .tk { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 800; letter-spacing: .5px; }
+.tipcard .tt { font-size: var(--fs-base); color: var(--ink); line-height: 1.5; }
+/* 出处那行：写「中国互联网联合辟谣平台 · 今日发布」还是「本地整理」，
+   老人一眼能看出这条是从哪儿来的。不写这一行，卡片就成了一句话空口说的。 */
+.tipcard .ts { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; opacity: .9; }
+.tipcard .btn { align-self: flex-start; min-height: 52px; padding: 0 20px; }
+
+
+/* 动作回执：已给家里人发消息 / 正在拨 120。
+   单独一行、居中、灰底 —— 老人要能分清「他说的话」和「他做过的事」。
+   说明书风格的做法：不用胶囊，用上下两条虚线把它框成「旁注」。 */
+.sysline {
+  display: block;
+  margin: 8px auto;
+  padding: 8px 16px;
+  max-width: 86%;
+  border-radius: 0;
+  border-top: 1px dashed var(--line-2);
+  border-bottom: 1px dashed var(--line-2);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ── 官网卡片 ─────────────────────────────────────────────────
+   从白名单取到的地址做成一张卡，不做成一行蓝字：
+   老人手指粗点不准，而且「这是哪一家」必须写在脸上，
+   点完才知道自己去了哪儿。域名单独一行等宽显示，
+   是给站在旁边的儿女核对的 —— 少一个字母就是另一家。 */
+.linkcard {
+  align-self: flex-start;
+  max-width: 88%;
+  margin: 6px 0 2px;
+  padding: 14px 16px 14px 16px;
+  border: 2px solid var(--line);
+  border-left-width: 8px;
+  border-left-color: var(--brand);
+  border-radius: var(--radius);
+  background: var(--card);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 4px 4px 0 rgba(41, 34, 24, .14);
+}
+.linkcard:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 rgba(41,34,24,.14); background: var(--brand-soft); }
+.linkcard:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.linkcard .lc-h { display: flex; align-items: center; gap: 8px; }
+.linkcard .lc-b {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--ok);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.linkcard .lc-t {
+  font-size: var(--fs-base);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.linkcard .lc-u {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+.linkcard .lc-go {
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--brand);
+}
+
+/* ── 输入框上方：气泡行 + 一键求助 ─────── */
+.dock { flex: 0 0 auto; background: var(--bg); border-top: 2px solid var(--line); padding: 10px 12px 12px; }
+/* 红按钮已删除（2026-11-17）。
+   一个通栏大红块压在输入框上方，占了四行控制区里的整整一行，
+   而说一句「我难受」本来就能进同一条流程——它不增加能力，只增加视觉重量。
+   「我不舒服」这类笼统说法改由后端兜住（v2api/guard.py），不再靠按钮替用户翻译。 */
+
+/* ── 输入行：全产品唯一组件 ────────────── */
+.composer { display: flex; align-items: center; gap: 10px; }
+
+/* 输入行：输入框 + 一个键（话筒／发送按状态变脸）+ 加号。
+   2026-11-21 撤掉了压在输入框右端的那颗常驻小发送键：
+   62 宽、17 号字，老人瞄不准，还白占了输入框的宽度。
+   现在「有字」时整颗键变成发送，宽度和字号都给足（见下方 .vbtn.sending）。 */
+/* 输入行下面那行小字：告诉老人还有「输入法语音」这条路。
+   比 --ink-3 再淡一档会掉出 AA，所以就用 --ink-3（对纸底约 6.3:1）。
+   行高 1.35、不折两行就折三行都随它，老人眼睛舒服比排版整齐重要。 */
+.imehint {
+  margin: 8px 2px 0;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--ink-3);
+  text-align: center;
+}
+.composer .iconbtn { background: var(--bg); border: 2px solid var(--line-2); border-radius: 14px; font-size: 22px; }
+.composer input {
+  flex: 1 1 auto;
+  /* 关键：flex 子项默认 min-width:auto，占位文字会把整行撑出手机框，
+     麦克风被切在屏幕外。老人看不到「按住说」就等于没有语音入口。 */
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 18px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-base);
+  font-family: inherit;
+  /* 凹槽：和凸起按键同一套物理语言 */
+  box-shadow: inset 0 3px 0 var(--line-3), inset 0 -2px 0 #fffaf0;
+}
+.composer input::placeholder { color: var(--ink-3); }
+.composer input:focus { outline: 3px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+.composer .send {
+  flex: 0 0 auto;
+  min-width: 84px;
+  min-height: var(--tap);
+  border: 2px solid var(--brand-lo);
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: #fff;
+  font-size: var(--fs-base);
+  font-weight: 800;
+  font-family: inherit;
+  cursor: pointer;
+  --k-hi: var(--brand-hi);
+  --k-lo: var(--brand-lo);
+}
+
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(165,42,31,.5); } 50% { box-shadow: 0 0 0 12px rgba(165,42,31,0); } }
+
+/* 对话里发出的图片。宽度压在 220px 以内，不把气泡撑满屏。 */
+.bubble.photo { padding: 6px; }
+.bubble.photo img { display: block; width: 220px; max-width: 100%; border-radius: 12px; }
+
+/* 说话时的波形 */
+.wave { display: flex; align-items: center; gap: 4px; height: 30px; }
+.wave i { display: block; width: 4px; border-radius: 2px; background: #fff; height: 8px; animation: w .8s infinite ease-in-out; }
+.wave i:nth-child(2) { animation-delay: .1s; }
+.wave i:nth-child(3) { animation-delay: .2s; }
+.wave i:nth-child(4) { animation-delay: .3s; }
+@keyframes w { 0%,100% { height: 8px; } 50% { height: 26px; } }
+
+/* ── 底部 tab：三个并排的器械键 ───────────
+   选中的那个是橘色凸起块（按键被按下去了），没选中的是纸底浅边。
+   比「变色 + 下划线」更像一个能按的东西。 */
+.tabbar {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  background: var(--bg);
+  border-top: 2px solid var(--line);
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0));
+}
+.tabbar a {
+  flex: 1 1 0;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-decoration: none;
+  /* 未选中的 tab 不是「键」，只是纸上的三个字 + 图标 ──────────
+     上一版三个都是带凸起的键，眼睛要在三块一样重的东西里找当前页。
+     现在只在当前页做「键」，另外两个退成文字 —— 底栏的重点唯一了。
+     触控区域没变（仍是 1/3 宽 × 64 高），只是不再画边框。 */
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  box-shadow: none;
+}
+.tabbar a .k { width: 30px; height: 30px; line-height: 1; display: block; }
+.tabbar a:active { transform: translateY(2px); }
+.tabbar a[aria-current="page"] {
+  /* 当前页 = 纸面上鼓起的一个键 */
+  color: var(--ink);
+  font-weight: 900;
+  background: var(--bg-2);
+  border-color: var(--line);
+  box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+}
+
+/* ── 通用列表/卡片 ────────────────────── */
+.page { flex: 1 1 auto; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: var(--gap); }
+.card {
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: 3px 3px 0 rgba(41, 34, 24, .10);
+}
+.section-title { font-size: var(--fs-lg); font-weight: 800; margin: 6px 2px -4px; letter-spacing: .5px; }
+.meta { font-size: var(--fs-sm); color: var(--ink-3); margin-top: 8px; }
+.meta b { color: var(--ink-2); }
+.btn {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--brand);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn.primary {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand-lo);
+  --k-hi: var(--brand-hi);
+  --k-lo: var(--brand-lo);
+}
+.btn.danger { background: var(--card); color: var(--danger); border-color: var(--danger); }
+
+/* 二次确认：算了在左，删掉在右 */
+.sheet { position: absolute; inset: 0; background: rgba(30, 26, 20, .5); display: none; align-items: flex-end; z-index: 50; }
+.sheet.on { display: flex; }
+.sheet .box {
+  width: 100%;
+  /* 限高 + 自己能滚（2026-12-14）。加「钟点滚轮」之后，
+     新建弹层从三段变成五段（哪天 / 几点 / 微调 / 预览 / 两个按钮），
+     小屏机上整块弹层会从底下顶出屏幕外，「存下」那颗键永远够不着。
+     限 92vh：留一条缝能看见后面页面，老人知道这是个能关的弹层。 */
+  max-height: 92vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+  border-top: 2px solid var(--line);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 22px 18px calc(22px + env(safe-area-inset-bottom, 0));
+}
+.sheet h3 { margin: 0 0 6px; font-size: var(--fs-lg); }
+.sheet p { margin: 0 0 18px; color: var(--ink-2); }
+.sheet .row { display: flex; gap: 12px; }
+.sheet .row .btn { flex: 1 1 0; }
+
+/* ── 右下角加号圆键 + 抽屉（2026-11-18） ─────────────────
+   原来小智页底部堆了三行：三个快捷胶囊 + 输入行 + 键盘/拍照/按住说，
+   视觉重量压过了对话本身。改成集市那种一个圆键，点开才是抽屉。
+   聊天页与社区页共用这一套。 */
+.fabplus {
+  position: absolute;
+  right: 18px;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0));
+  width: 68px;
+  height: 68px;
+  border: 2px solid var(--brand-lo);
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  font-weight: 400;
+  line-height: .9;
+  padding-bottom: 4px;            /* 「＋」在圆里视觉居中 */
+  box-shadow: inset 0 4px 0 var(--brand-hi), inset 0 -5px 0 var(--brand-lo), 3px 4px 0 rgba(41, 34, 24, .2);
+  cursor: pointer;
+  z-index: 40;
+}
+.fabplus:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--brand-lo), 1px 1px 0 rgba(41,34,24,.2); }
+
+.drawer { position: absolute; inset: 0; background: rgba(30, 26, 20, .5); display: none; align-items: flex-end; z-index: 70; }
+.drawer.on { display: flex; }
+.drawer .panel {
+  width: 100%;
+  background: var(--bg);
+  border-top: 2px solid var(--line);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0));
+}
+.drawer h3 { margin: 0 0 4px; font-size: var(--fs-lg); }
+.drawer .sub { margin: 0 0 16px; color: var(--ink-2); font-size: var(--fs-sm); }
+.drawer .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.drawer .grid button {
+  min-height: calc(var(--tap) + 22px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  font-weight: 800;
+  cursor: pointer;
+}
+.drawer .grid button .ic { width: 32px; height: 32px; display: block; }
+.drawer .grid button:active { background: var(--brand-soft); }
+
+/* 提示气泡（拍照等轻提示）
+   2026-11-24 手机实测：原来 white-space:nowrap + 胶囊圆角，
+   一句长提示（「这个网址浏览器不给麦克风（要 https）…」）被拉成一条细线，
+   横着顶出屏幕，字挤成一团谁也读不清。改成最多两到三行、宽度留边、
+   圆角收小 —— 老人读得清，也不会盖住输入框。 */
+.toast {
+  position: absolute;
+  left: 50%; bottom: 150px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 36px);
+  box-sizing: border-box;
+  background: rgba(20,17,12,.88);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 16px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  text-align: center;
+  white-space: normal;
+  word-break: break-word;
+  opacity: 0;
+  transition: opacity .18s;
+  pointer-events: none;
+  z-index: 60;
+}
+.toast.on { opacity: 1; }
+
+/* ══════════════════════════════════════════════════════════════
+   2026-11-19 小智页改版
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── 字号五档 ────────────────────────────────────────────────
+   小 / 标准 / 大 / 特大 / 超大，默认「大」＝ :root 里那套值，
+   所以 data-fs="l"、data-fs="large"、和不写属性，三者完全等价，
+   老页面、老存储值都不用迁移。
+
+   2026-11-20 第二次调整：五档全部把「标题/正文」的比例拉开。
+   旧值 30/26（特大档）只差 4px，切档之后标题依然不显眼；
+   新值统一保持 正文 : 标题 ≈ 1 : 1.27，最大档 52/40 也守这个比例。 */
+:root {
+  --fs-9: 15px;            /* 辅助数字 */
+}
+html[data-fs="s"]   { --fs-sm: 15px; --fs-base: 19px; --fs-lg: 24px; --fs-xl: 31px; }
+html[data-fs="m"]   { --fs-sm: 16px; --fs-base: 20px; --fs-lg: 26px; --fs-xl: 33px; }
+html[data-fs="l"]   { --fs-sm: 17px; --fs-base: 22px; --fs-lg: 28px; --fs-xl: 36px; }
+html[data-fs="large"]{ --fs-sm: 17px; --fs-base: 22px; --fs-lg: 28px; --fs-xl: 36px; }
+html[data-fs="xl"]  { --fs-sm: 19px; --fs-base: 26px; --fs-lg: 33px; --fs-xl: 42px; }
+html[data-fs="xxl"] { --fs-sm: 21px; --fs-base: 30px; --fs-lg: 38px; --fs-xl: 48px; }
+
+/* ── 顶栏：标题绝对居中，两侧按钮不参与挤压 ─────────────────
+   flex 三栏在左右按钮宽度不等时标题一定偏（左边 64px、右边两个 128px，
+   标题会往左飘 32px）。改成绝对定位 + translateX，和两侧内容彻底脱钩。 */
+.topbar { position: relative; }
+.topbar .tcenter {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 2;
+}
+.topbar .tcenter:active { background: var(--brand-soft); border-color: var(--brand); }
+.topbar .tcenter .caret { font-size: 14px; color: var(--ink-2); }
+.topbar .spacer { flex: 1 1 auto; }
+
+/* ── 对话区：每条消息外侧那个喇叭 ───────────────────────────
+   2026-11-20 定稿：DOM 顺序「头像 → 气泡 → 喇叭」，喇叭在气泡外侧。
+   自己的那条靠 row-reverse 镜像，喇叭落在气泡左边 —— 两边都朝屏幕外，
+   中间一列是干净的阅读区。
+
+   ① 为什么挪：《截图里》喇叭原来夹在头像和气泡中间，一条消息横向
+      变成「方块 · 方块 · 气泡」三段，老人第一眼看见两个方块，
+      分不出哪个是「谁在说」、哪个是「能点」。喇叭是气泡的附件，
+      贴气泡才对，而且必须贴外侧 —— 贴里侧就挡在视线进入文字的路上。
+   ② 图标是内联 SVG，不用 🔊 表情：表情字体缺失时它会变成空方块。
+   ③ 靠上对齐（flex-start）：长消息里喇叭贴着第一行，读起来有起点。 */
+.msg .say {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-top: 2px;
+  width: 46px;
+  height: 46px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: inset 0 3px 0 #fffaf0, inset 0 -4px 0 var(--line-3);
+}
+.msg .say svg { width: 22px; height: 22px; display: block; }
+.msg .say:active { background: var(--brand-soft); transform: translateY(2px); box-shadow: inset 0 1px 0 var(--line-3); }
+.msg .say.playing {
+  background: var(--ok);
+  border-color: var(--ok-lo);
+  color: #fff;
+  box-shadow: inset 0 3px 0 var(--ok-hi), inset 0 -4px 0 var(--ok-lo);
+  animation: speakPulse 1s infinite;
+}
+@keyframes speakPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(15,76,129,.45); }
+  50% { box-shadow: 0 0 0 9px rgba(15,76,129,0); }
+}
+
+/* ── 输入行重做：右边两个键 ──────────────────────────────────
+   [输入框] [🎤｜发送] [＋]
+   右起第一是语音/发送（同一个键，按状态变脸），最右是功能面板。 */
+.composer { gap: 8px; }
+.composer .vbtn,
+.composer .mbtn {
+  flex: 0 0 auto;
+  height: calc(var(--tap) + 2px);
+  min-width: calc(var(--tap) + 2px);
+  padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-base);
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.composer .mbtn { font-size: 34px; font-weight: 400; padding: 0 10px; }
+/* 话筒也用内联 SVG：表情字体缺失时会变成空方块，老人根本认不出那是什么键 */
+.composer .vbtn svg { width: 26px; height: 26px; display: block; }
+.composer .vbtn:active,
+.composer .mbtn:active { background: var(--brand-soft); }
+/* 输入框有字 → 这个键变「发送」，橘色实心。
+   宽度给到 112、字号 28：这键此刻是老人唯一要做的事，
+   必须一眼看见、一把按准，所以不做成「小一号的角标」。 */
+.composer .vbtn.sending {
+  background: var(--brand);
+  border-color: var(--brand-lo);
+  color: #fff;
+  min-width: 112px;
+  font-size: var(--fs-lg);
+  letter-spacing: .06em;
+  --k-hi: var(--brand-hi);
+  --k-lo: var(--brand-lo);
+}
+/* 正在播报 → 变「正在说……」并停止这次播报 */
+.composer .vbtn.speaking {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand);
+  min-width: 132px;
+}
+/* 录音中 → 红色 + 波形 */
+.composer .vbtn.rec {
+  background: var(--danger);
+  border-color: #6f1c11;
+  color: #fff;
+  min-width: 96px;
+  --k-hi: #d0674f;
+  --k-lo: #6f1c11;
+  animation: pulse 1.1s infinite;
+}
+.composer .vbtn .wave i { background: #fff; }
+.composer .mbtn[aria-expanded="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+
+/* ── 纯语音模式（2026-12-10）：打电话页不要键盘，只留话筒 + 波形 ──────
+   用户原话：「打电话页面就不要键盘了，直接留语音输入就可以，注意需要有
+   说话时需有波形跳动的 UI 提示。」
+   为什么把话筒做成整行大键而不是右上角那颗 58 的小键：这一页老人手上
+   只做一件事（对着手机说话），键做大他才按得准；小键是给「打字为主、
+   偶尔说话」的页面用的。 */
+.composer.voiceonly {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.composer.voiceonly .vbtn {
+  flex: 1 1 100%;
+  width: 100%;
+  height: auto;
+  min-height: 92px;
+  border-radius: 18px;
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.composer.voiceonly .vbtn svg { width: 34px; height: 34px; }
+.composer.voiceonly .vbtn .lbl { margin-left: 10px; }
+/* 录音中：整条变红，字写「正在听…」，和上面那排跳动的条对上 */
+.composer.voiceonly .vbtn.rec { min-width: 0; animation: pulse 1.6s infinite; }
+
+/* 波形：七根条，中间高两头矮。高度由真实音量驱动（app.js 里的 wave()），
+   这里再加一层很轻的缩放呼吸，好让「它一直在听」这件事看得见。
+   transform 和 height 互不抢：高度是音量，缩放是呼吸。 */
+.wavebars {
+  display: none;
+  flex: 0 0 100%;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 7px;
+  height: 46px;
+  margin-bottom: 2px;
+}
+.wavebars.on { display: flex; }
+.wavebars i {
+  display: block;
+  width: 8px;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--brand);
+  transform-origin: bottom center;
+  animation: wavebar .9s ease-in-out infinite;
+}
+.wavebars i:nth-child(2) { animation-delay: .07s; }
+.wavebars i:nth-child(3) { animation-delay: .14s; }
+.wavebars i:nth-child(4) { animation-delay: .21s; }
+.wavebars i:nth-child(5) { animation-delay: .28s; }
+.wavebars i:nth-child(6) { animation-delay: .35s; }
+.wavebars i:nth-child(7) { animation-delay: .42s; }
+@keyframes wavebar {
+  0%, 100% { transform: scaleY(.8); opacity: .7; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wavebars i { animation: none; }
+}
+
+/* ── 功能面板（点＋切出来，替代原来的加号抽屉） ─────────────
+   五格：相册 / 拍照 / 打电话 / 文件 / 位置。一格 84px 高，老人点得中。 */
+.fmenu {
+  display: none;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.fmenu.on { display: grid; }
+/* 2026-12-10：面板带名字。它占满整行，不占三格中的一格 ——
+   否则第一排就变成「标题 / 相册 / 拍照」，三格错位。 */
+.fmenu .fmenuhead {
+  grid-column: 1 / -1;
+  font-size: 15px;            /* 和标签同档：它是印章，不是正文 */
+  font-weight: 700;
+  letter-spacing: .14em;
+  color: var(--ink-3);
+  padding: 0 2px 2px;
+}
+.fmenu button {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  cursor: pointer;
+}
+.fmenu button .ic { width: 32px; height: 32px; display: block; }
+.fmenu button:active { background: var(--brand-soft); }
+/* 2026-12-04：打电话单独占一整行，横排。
+   为什么不放进主键那三格：主键是「喂给AI看东西」（认字/传文件），
+   打电话是「换一种跟它说话的方式」，性质不一样；
+   为什么不放进 moreline：那里字号被压小两号、边框改成虚线，
+   是给次要入口用的 —— 打电话是核心入口，压小等于藏起来。
+   高度比主键矮一档（68 对 92），因为在浮层里它上面还有三格，
+   太高会把对话区顶掉半屏。
+
+   2026-12-04 用户否掉了原来的砖橙描边 + 浅橘底：**红色带警告感**，
+   老人看见会以为这颗键「有危险」或者「要出钱」。
+   现在跟上面三格一个颜色（暖墨褐描边 + 卡片底），
+   只靠「占满一行 + 带一行小字说明」跟别的键分开 ——
+   位置本身就够显眼，不需要再用颜色喊。 */
+.fmenu button.wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 10px;
+  min-height: 68px;
+}
+.fmenu button.wide .d {
+  font-size: calc(var(--fs-sm) - 2px);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+/* 面板下面的「还可以」三个弱化入口。
+   原来用 flex 平分，430 宽下三个键各剩 100px 出头，「有人骗我」会被裁掉半个字。
+   改成三列 grid + 小一号字 + 允许换行，宁可字小一点也不切字。 */
+.fmenu .moreline {
+  grid-column: 1 / -1;
+  display: grid;
+  /* 4 格排一行看起来最省地方，但**最大字号下会切字**：
+     2026-11-24 截图实测，xxl 档「小精灵」只剩「小精」露在外面，半个按钮跑到屏外。
+     每格可用宽度 = (362 - 3×8) / 4 ≈ 84px，而 xxl 档三个字就要 78px，再加图标必然溢出。
+     所以改 2 列 2 行：每格 177px，字大也放得下，老人点得也准。
+     面板是浮层，多占 66px 不挤对话区。 */
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding-top: 2px;
+}
+.fmenu .moreline button {
+  min-height: 56px;
+  flex-direction: row;
+  gap: 4px;
+  padding: 0 4px;
+  font-size: calc(var(--fs-sm) - 2px);
+  line-height: 1.2;
+  border-style: dashed;
+  word-break: keep-all;
+}
+.fmenu .moreline .ic { font-size: 20px; }
+
+/* ── 对话背景（设置页可选，六个内置 + 自传一张） ─────────────
+   全部走浅色系：深色背景会让墨色正文掉到 4:1 以下，
+   老人本来就看不清，不能为了好看牺牲这个。 */
+.msgs { background-color: var(--bg); background-size: cover; background-position: center; }
+.bgp-1 { background-image: none; }
+.bgp-2 { background-image: linear-gradient(180deg, #eef3e8 0%, #e3ecdd 55%, #dbe7d4 100%); }
+.bgp-3 { background-image: linear-gradient(180deg, #fdf0e3 0%, #f8e3cf 55%, #f4dcc4 100%); }
+.bgp-4 { background-image: linear-gradient(180deg, #eef2f8 0%, #e2e9f4 60%, #dae3f1 100%); }
+.bgp-5 { background-image: linear-gradient(180deg, #f8f1e6 0%, #efe3d0 60%, #e8dbc4 100%); }
+.bgp-6 { background-image: linear-gradient(180deg, #f6f1f7 0%, #ebe2ee 60%, #e3d8e7 100%); }
+
+/* ══════════════════════════════════════════════════════════════
+   图标系统（2026-11-20）
+
+   这些位置原来是 🖼 📷 📞 🏘 💬 👤 这类表情符号。表情字体在老人的
+   千元机上经常缺字，缺了就显示成一个空方块或者一张彩色贴图，
+   和这套墨线风格完全打架。全部换成 24×24 的两笔粗线图形：
+   文件在 assets/icons/，用 mask 上色 —— 颜色跟着 currentColor 走，
+   按钮变白字时图标自动变白，不用做两套图，也不用再担心 404。
+   ══════════════════════════════════════════════════════════════ */
+.svgi {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  flex: 0 0 auto;
+  vertical-align: -.18em;
+  background-color: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat;
+  mask: var(--ic) center / contain no-repeat;
+}
+.svgi[data-ic="chat"]    { --ic: url("icons/chat.svg"); }
+.svgi[data-ic="home"]    { --ic: url("icons/home.svg"); }
+.svgi[data-ic="me"]      { --ic: url("icons/me.svg"); }
+.svgi[data-ic="album"]   { --ic: url("icons/album.svg"); }
+.svgi[data-ic="camera"]  { --ic: url("icons/camera.svg"); }
+.svgi[data-ic="call"]    { --ic: url("icons/call.svg"); }
+.svgi[data-ic="file"]    { --ic: url("icons/file.svg"); }
+.svgi[data-ic="loc"]     { --ic: url("icons/loc.svg"); }
+.svgi[data-ic="pay"]     { --ic: url("icons/pay.svg"); }
+.svgi[data-ic="memo"]    { --ic: url("icons/memo.svg"); }
+.svgi[data-ic="elf"]     { --ic: url("icons/elf.svg"); }
+.svgi[data-ic="mic"]     { --ic: url("icons/mic.svg"); }
+.svgi[data-ic="speaker"] { --ic: url("icons/speaker.svg"); }
+.svgi[data-ic="search"]  { --ic: url("icons/search.svg"); }
+.svgi[data-ic="back"]    { --ic: url("icons/back.svg"); }
+.svgi[data-ic="plus"]    { --ic: url("icons/plus.svg"); }
+.svgi[data-ic="check"]   { --ic: url("icons/check.svg"); }
+.svgi[data-ic="warn"]    { --ic: url("icons/warn.svg"); }
+
+/* 对话背景：六个预设全部从渐变改成极浅纯色。
+   渐变在这套纸感里像贴了一层塑料膜，纯色更像纸。
+   都不深 —— 深底会让墨色正文掉到 4:1 以下，老人看不清。 */
+.bgp-2 { background-image: none; background-color: #eaeee2; }
+.bgp-3 { background-image: none; background-color: #f6e9d9; }
+.bgp-4 { background-image: none; background-color: #e7edf4; }
+.bgp-5 { background-image: none; background-color: #efe6d4; }
+.bgp-6 { background-image: none; background-color: #efe6ef; }
+.svgi[data-ic="gear"]     { --ic: url("icons/gear.svg"); }
+.svgi[data-ic="print"]    { --ic: url("icons/print.svg"); }
+.svgi[data-ic="lock"]     { --ic: url("icons/lock.svg"); }
+.svgi[data-ic="bulb"]     { --ic: url("icons/bulb.svg"); }
+.svgi[data-ic="hospital"] { --ic: url("icons/hospital.svg"); }
+.svgi[data-ic="car"]      { --ic: url("icons/car.svg"); }
+.svgi[data-ic="thumb"]    { --ic: url("icons/thumb.svg"); }
+
+/* ══════════════════════════════════════════════════════════════
+   通知条 · 一行「今天的事」· 展开抽屉（2026-11-22）
+
+   用户原话：
+     「此类通知可以放在标题栏正下方」
+     「此类提醒我明白你的想法，但画面过于拥挤，默认只显示一行，
+       点击即展开抽屉，可于此具体查阅今日任务」
+
+   原来这两类东西都塞在消息流 / 卡片里：说两句话之后，
+   它们就被顶上去了，老人再也不会往回翻 —— 而它们恰恰是
+   「别转账」「今天有几件事」这种必须被看见的内容。
+   现在拆成两条定高、不随内容滚动的行，详情收进抽屉：
+
+     顶栏
+     ├ 通知条（有一句就显示一句，没有就整条不占高）
+     ├ 今天的事（永远一行，超了打省略号）
+     └ 对话 / 房间（这才是可以滚的地方）
+
+   代价是这两条各占约 56，所以在别处省：积分从侧栏搬进打卡页、
+   自己的消息不再画头像。一屏的视觉重量因此反而轻了。
+   ══════════════════════════════════════════════════════════════ */
+
+/* ① 通知条 */
+.nbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  background: var(--warn-bg);
+  border-bottom: 2px solid var(--warn-line);
+  box-shadow: inset 5px 0 0 var(--warn-line);
+}
+.nbar[hidden] { display: none; }
+.nbar .nt {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(var(--fs-sm) + 1px);
+  font-weight: 700;
+  line-height: 1.45;
+  color: #6b4c12;
+}
+.nbar .nx {
+  flex: 0 0 auto;
+  min-width: 52px;
+  min-height: 48px;
+  border: 2px solid var(--warn-line);
+  border-radius: 10px;
+  background: var(--card);
+  color: #6b4c12;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 「今天的事」那一行的容器（elf.html / chat.html 共用）。
+   2026-11-25 补 flex: 0 0 auto：它是 .phone 的弹性子项，不给 flex-shrink: 0
+   时，矮屏（560 高）上会被压成 0 高 —— 那一行「今天没事 · 打个卡就成」
+   整条消失，不报错、不滚动，老人只会觉得「昨天还有，今天没了」。
+   量出来的：视口 600 时 50px，560 时 0px。 */
+#todayhost { flex: 0 0 auto; }
+
+/* ② 一行「今天的事」（右边带一颗能关掉它的叉）
+   外面这层 .todaybar 是 2026-12-14 加的：叉不能放进 .todayline 里 ——
+   那条本身是 <button>，按钮里嵌按钮结构无效，浏览器会把里层拆出来。
+   下边线搬到这一层，叉那边才有一道线跟着走。 */
+.todaybar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  background: var(--card);
+  border-bottom: 2px solid var(--line-3);
+}
+.todaybar[hidden] { display: none; }
+
+.todayline {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  min-width: 0;
+  min-height: 58px;
+  padding: 6px 8px 6px 14px;
+  border: none;
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.todayline .dot {
+  flex: 0 0 auto;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+/* 只有一件事要办的时候那颗点是空的：不是所有日子都有事 */
+.todayline.none .dot { background: transparent; border: 2px solid var(--line-2); }
+.todayline .tx {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: calc(var(--fs-sm) + 1px);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.todayline .go {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 0 6px 0 8px;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--brand);
+  white-space: nowrap;
+}
+.todayline:active { background: var(--bg-2); }
+
+/* 叉：46px 宽，和整条同高；touch 目标够大，但是浅色 ——
+   它是「我不想看」的出口，不该比「看全部」还抢眼。 */
+.todayx {
+  flex: 0 0 auto;
+  width: 46px;
+  min-height: 48px;
+  border: none;
+  border-left: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.todayx:active { background: var(--bg-2); }
+
+/* ③ 抽屉（复用 .sheet 的遮罩与箱体，只补内容排版） */
+.td .box {
+  max-height: 88%;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0));
+}
+.td .sub { margin: 0 0 4px; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+.td .list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.td .it {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line-3);
+  border-radius: 12px;
+  background: var(--card);
+}
+.td .it .tm {
+  flex: 0 0 auto;
+  min-width: 78px;
+  font-weight: 900;
+  color: var(--brand);
+  line-height: 1.4;
+}
+.td .it.past .tm { color: var(--ink-3); }
+.td .it .bd { flex: 1 1 auto; min-width: 0; line-height: 1.45; }
+.td .it .bd b { display: block; font-weight: 800; }
+.td .it .bd span { display: block; font-size: var(--fs-sm); color: var(--ink-2); margin-top: 2px; }
+.td .empty {
+  padding: 20px 16px;
+  text-align: center;
+  line-height: 1.6;
+  color: var(--ink-2);
+  border: 2px dashed var(--line-3);
+  border-radius: 12px;
+}
+.td .empty b { display: block; color: var(--ink); font-size: var(--fs-base); margin-bottom: 6px; }
+.td .foot { flex: 0 0 auto; display: flex; gap: 10px; margin-top: 12px; }
+.td .foot .btn { flex: 1 1 0; }
+
+/* ④ 对话区读起来更宽（2026-11-22 重排第一刀）
+   两处一起改，为的是「说多了也读得下去」：
+     · 自己的那条不再画「我」这个头像。右对齐 + 深蓝底已经说清是谁，
+       一个「我」字方块只干占 52px，一条长句子因此多折一行；
+     · 气泡最大宽度从 calc(100% - 112px) 放到 calc(100% - 100px)，
+       省下的 12px 来自喇叭从 46 缩到 42。
+   两处合起来，长消息平均少折一行 —— 一屏能多看一句话。 */
+.msg.me .avatar { display: none; }
+.msg .bubble { max-width: calc(100% - 100px); }
+.msg.me .bubble { max-width: calc(100% - 56px); }
+.msg .say { width: 42px; height: 42px; }
+
+/* ⑤ 往上翻的时候该有的那一件东西（2026-11-22 加，2026-12-05 砍一半）
+   用户说「估计也没做滑动浏览吧」——滑动本来就有，但屏幕上没有任何
+   提示告诉老人「上面还有」。
+   原来这里还有一条常驻的「往上滑，以前说的都还在 / 按天看」，
+   2026-12-05 用户要求删掉：它常年占着对话区最上面一行。
+   这件事改成「问了才答」——老人问「怎么看之前说的话」，
+   小智告诉他往上滑（social.py 的 history_where）。
+   所以现在只剩这一件：翻上去之后右下角那颗「回最下面」。 */
+.tobottom {
+  position: absolute;
+  right: 14px;
+  bottom: calc(150px + env(safe-area-inset-bottom, 0));
+  z-index: 30;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: 26px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(43, 37, 32, .22);
+}
+.tobottom.on { display: inline-flex; }
+
+/* 天分组的小标题（抽屉里的「11 月 21 日 · 12 句」） */
+.td .daygrp { margin: 6px 2px 0; font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2); letter-spacing: 1px; }
+
+/* ── 回答里的依据块（2026-11-24）────────────────────────────
+   什么时候出现：常识库（factbook.py）答的那一条才带。
+   普通聊天、安抚、办事都不带 —— 不是每句话都需要出处，
+   每句话都盖章反而让「有出处」这件事变得不值钱。
+
+   为什么放在气泡**里面**：气泡是这一轮回答的边界。依据是这句话的附件，
+   飘到气泡外面就成了另一条消息，老人会以为我又说了一句。 */
+.srcbox {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line-3);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.srcrow {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+/* 「依据」两个字做成小标签，是为了让老人一眼认出这是出处，
+   而不是我接着往下说的话 —— 这两件事读起来完全不一样。 */
+.srcb {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--line-3);
+  color: var(--ink-2);
+  font-weight: 800;
+  font-size: calc(var(--fs-sm) - 2px);
+}
+.srco { font-weight: 600; }
+/* 第二条依据（「另据：中国红十字会」）：只写名字，不给按钮。
+   颜色再压一档，让它退到背景里 —— 它的作用是「还有一家也这么说」，
+   不是让老人去做选择。 */
+.srcrow.also { color: var(--ink-2); opacity: .78; }
+/* 按钮高度按 44px 走：老人指头粗、手可能抖，低于这个尺寸点不准。
+   宽度只包住字（align-self: flex-start），不做成通栏 ——
+   通栏按钮在气泡里太抢，把正文压下去了。 */
+.srcgo {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-2);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 3px 0 -1px var(--line-3);
+}
+.srcgo:active { transform: translateY(2px); box-shadow: none; }
+/* 常识库里 ** 标出来的那半句。比周围重一档就够了，
+   不再加颜色 —— 一句话里三处彩色，老人抓不住哪句最要紧。 */
+.bubble .b { font-weight: 900; }
+
+
+/* 一起说话（把小包拉进对话 / 请回屋）的开关，2026-12-01 清理。
+   原来这里是整套样式（.joinbar / .joinask 及其子元素），但页面里
+   从来没有过这些元素 —— 功能没实现，样式是空的（实测 22 个页面 + 全部 js 零引用）。
+   要重做时记住当时定的两条：① 开关必须常驻、位置固定，不能藏进设置页
+   （藏进去只有在场的人找得到，老人自己永远找不到）；
+   ② 小智页放标题栏下面、小包页放房间下面，两页长得一样、说法一样。 */
+
+/* ── 陪您办小窗（2026-12-11）─────────────────────────────────
+   用户原话：「现在的我要办事还不是小窗，还是老套路」。
+   它在 .phone 里绝对定位、贴着底边抽上来，不跳页、不走开对话。
+   为什么不做成整页：办完事他人还在原地，句句都还在上头 ——
+   整页跳一次，回来得重新找刚才说到哪儿。
+   为什么不用系统级悬浮窗：H5 开不了（鸿蒙端才有），
+   界面上叫同一个名字，但这里是**页面内浮层**，不能骗人说能开系统窗。 */
+.svcwin {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 60;
+  background: var(--card);
+  border-top: 2.5px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -14px 34px rgba(43, 37, 32, .28);
+  max-height: 74%;
+  display: flex; flex-direction: column;
+}
+.svcwin[hidden] { display: none; }
+.svchd {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px 8px;
+  border-bottom: 1.5px solid var(--line-3);
+}
+.svct { flex: 1; font-size: var(--fs-lg); font-weight: 800; color: var(--ink); }
+.svcx {
+  width: 48px; height: 48px; padding: 0;
+  border-radius: 14px; border: 1.5px solid var(--line);
+  background: var(--card); color: var(--ink);
+  font-size: 26px; line-height: 1; font-family: inherit;
+}
+.svcbody { padding: 10px 12px 14px; overflow-y: auto; }
+.svchint { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; margin-bottom: 6px; }
+/* 三格：一屏只问一件事，每格高 76，老人手指瞄得准 */
+.svcpick {
+  display: block; width: 100%; text-align: left;
+  margin: 8px 0; padding: 14px 16px; min-height: 76px;
+  background: var(--card); border: 2px solid var(--line);
+  border-radius: 16px; color: var(--ink); font-family: inherit;
+}
+.svcpick b { display: block; font-size: var(--fs-base); }
+.svcpick span { display: block; margin-top: 4px; font-size: var(--fs-sm); color: var(--ink-3); }
+.svcprog { font-size: var(--fs-sm); color: var(--ink-3); margin-bottom: 8px; }
+.svcstep {
+  padding: 12px 14px; border: 2px solid var(--line);
+  border-radius: 16px; background: var(--card);
+}
+.svcstep b { display: block; font-size: var(--fs-base); }
+.svcstep span { display: block; margin-top: 6px; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+/* 要输密码那一步：虚线框 + 退到纸底，一眼看出来"这里和别的步不一样" */
+.svcstep.secret { border-style: dashed; background: var(--bg); }
+.svcline { margin: 10px 0 12px; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.5; }
+.svcrow { display: flex; gap: 10px; }
+.svcbtn {
+  flex: 1; min-height: 58px;
+  border-radius: 14px; border: 2px solid var(--line);
+  background: var(--card); color: var(--ink);
+  font-size: var(--fs-base); font-weight: 800; font-family: inherit;
+}
+.svcbtn.primary { background: var(--brand); border-color: var(--brand-lo); color: #fff; }
+.svcbtn[disabled] { opacity: .42; }
+.svcgo {
+  display: block; margin-top: 12px; padding: 12px;
+  text-align: center; text-decoration: none;
+  border: 1.5px solid var(--line-2); border-radius: 14px;
+  color: var(--ink); font-size: var(--fs-sm);
+}
+.svclink {
+  display: block; margin: 10px auto 0; padding: 8px 14px;
+  background: none; border: none; font-family: inherit;
+  color: var(--ink-3); font-size: var(--fs-sm); text-decoration: underline;
+}

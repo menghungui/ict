@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小智陪着办 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  .page { padding: 0 0 150px; display: flex; flex-direction: column; gap: 0; position: relative; }
+
+  /* 地址栏：看起来像浏览器，但不装成真的 —— 域名写的是官方那个，路径是我们自己的步骤页 */
+  .addr {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px; background: var(--card); border-bottom: 1px solid var(--line);
+    font-size: var(--fs-sm); color: var(--ink-2);
+  }
+  .addr .lock { color: var(--ok); font-weight: 700; }
+  .addr .u { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .addr .u b { color: var(--ink); }
+
+  .body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+  .step { display: flex; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+  .step.on { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  .step .n {
+    flex: 0 0 36px; height: 36px; border-radius: 50%;
+    background: var(--line); color: var(--ink-2);
+    display: grid; place-items: center; font-weight: 800;
+  }
+  .step.on .n { background: var(--brand); color: #fff; }
+  .step .t { flex: 1 1 auto; min-width: 0; }
+  .step .t b { display: block; font-size: var(--fs-base); }
+  .step .t span { display: block; margin-top: 2px; color: var(--ink-2); font-size: var(--fs-sm); }
+  .step.secret { background: var(--warn-bg); border-color: var(--warn-line); }
+
+  /* 开头那句话：比步骤卡更早被看见，所以它必须把「谁在动手」说清 */
+  .howto {
+    margin-bottom: 12px; padding: 14px 16px;
+    border-radius: 14px; background: var(--brand-soft); color: var(--ink);
+    font-size: var(--fs-base); font-weight: 700; line-height: 1.6;
+  }
+  /* 进度：单独一行，不挤在步骤卡里 —— 老人靠它知道自己走到哪儿了 */
+  .prog {
+    margin: 0 0 10px;
+    font-size: var(--fs-sm); font-weight: 800; color: var(--ink-3);
+    letter-spacing: .06em;
+  }
+  .step.secret .t b { color: #7a5b00; }
+
+  .nav { display: flex; gap: 10px; padding: 0 14px; }
+  .nav .btn { flex: 1 1 0; min-height: var(--tap); }
+
+  /* 桌宠：右下角小圆 + 气泡。气泡只在一句话里，不铺满屏。 */
+  .pet { position: fixed; right: 16px; bottom: 92px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .pet .bub {
+    max-width: 250px; padding: 12px 14px; border-radius: 16px 16px 4px 16px;
+    background: var(--brand); color: #fff; font-size: var(--fs-sm); line-height: 1.5;
+    box-shadow: 0 8px 22px rgba(15,76,129,.28);
+  }
+  .pet .bub.secret { background: #7a5b00; }
+  .pet .dot {
+    width: 68px; height: 68px; border-radius: 50%; border: none; cursor: pointer;
+    background: var(--brand); color: #fff; font-size: 22px; font-weight: 800;
+    box-shadow: 0 8px 22px rgba(15,76,129,.34);
+    display: grid; place-items: center;
+  }
+  .pet .dot:active { transform: scale(.94); }
+  .pet.min .bub { display: none; }
+  .hide { display: none !important; }
+
+  /* ── 真·外链模式（?url=）─────────────────────────────────
+     这一块是把那家的官网真的放到我们页面里，不是步骤引导。
+     但很多机构站会设 X-Frame-Options 拒绝被嵌，那时显示降级卡，
+     让老人用手系统浏览器打开 —— 不装作加载成功。 */
+  .external { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+  .sitebar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .sitebar .badge {
+    flex: 0 0 auto; padding: 3px 9px; border-radius: 8px;
+    background: #e8f3ec; color: #1d6b3f;
+    font-size: 15px; font-weight: 800; letter-spacing: .04em;
+  }
+  .sitebar .nm {
+    flex: 1 1 auto; min-width: 0;
+    font-size: var(--fs-base); font-weight: 700; color: var(--ink);
+    line-height: 1.35;
+  }
+
+  .frameWrap { position: relative; flex: 1 1 auto; min-height: 56vh; background: #fff; }
+  .frameWrap iframe { display: block; width: 100%; height: 100%; min-height: 56vh; border: 0; }
+
+  /* 降级卡：官网拒绝被嵌时盖上来。文案要说清「不是坏了」。 */
+  .fbmask {
+    position: absolute; inset: 0; z-index: 5;
+    display: grid; place-items: center; padding: 20px;
+    background: var(--bg);
+  }
+  .fbmask .fbbox { max-width: 360px; text-align: center; display: flex; flex-direction: column; gap: 12px; }
+  .fbmask .fbbox b { font-size: var(--fs-lg); }
+  .fbmask .fbbox p { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.6; }
+  .fbmask .fbbox .btn { min-height: var(--tap); }
+
+  .srcline {
+    padding: 10px 14px 16px; color: var(--ink-2);
+    font-size: 15px; line-height: 1.55;
+    border-top: 1px solid var(--line); background: var(--card);
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>小智陪着办</h1>
+    <button class="iconbtn" id="spk" aria-pressed="true" aria-label="语音播报开关">🔊</button>
+  </header>
+
+  <div class="addr">
+    <span class="lock"><span class="svgi" data-ic="lock" aria-hidden="true"></span></span>
+    <span class="u" id="url">官方渠道</span>
+  </div>
+
+  <main class="page">
+    <!-- 2026-12-10：用户真机意见——四步摊在一屏，老人「根本看不明白流程」。
+         现在一屏只做一件事，先把话说直：您自己点，我陪着。 -->
+    <div class="howto">您自己点，我在旁边看着。卡在哪一步，就按「下一步」，我念给您听。</div>
+    <div class="prog" id="prog">第 1 步，共 4 步</div>
+    <div class="body" id="steps"></div>
+    <div class="nav">
+      <button class="btn" id="prev" type="button">上一步</button>
+      <button class="btn" id="next" type="button">下一步</button>
+    </div>
+    <div class="body">
+      <p class="meta" style="margin:0">
+        卡在哪一步就回来跟我说，我再讲一遍。不着急，慢点弄。
+      </p>
+    </div>
+  </main>
+
+  <!-- 外链模式：地址来自后端白名单，前端不拼、不猜。
+       很多机构站会拒绝被嵌（X-Frame-Options），所以降级卡是常备件，不是意外处理。 -->
+  <main class="external hide" id="external">
+    <div class="sitebar">
+      <span class="badge" id="badge">官网</span>
+      <span class="nm" id="sitename">—</span>
+    </div>
+    <div class="frameWrap">
+      <iframe id="frame" title="官网页面" referrerpolicy="no-referrer"></iframe>
+      <div class="fbmask hide" id="fbmask">
+        <div class="fbbox">
+          <b id="fbtitle">这家网站不让嵌在别的页面里</b>
+          <p id="fbtext">不是出错了，是它自己的安全设置。点下面的按钮，用手机自己的浏览器打开就行。</p>
+          <button class="btn primary" id="openOut" type="button">用浏览器打开</button>
+        </div>
+      </div>
+    </div>
+    <div class="srcline" id="srcline"></div>
+  </main>
+
+  <!-- 桌宠 -->
+  <div class="pet" id="pet">
+    <div class="bub" id="bub">我在这儿，您按「下一步」我就往下讲。</div>
+    <button class="dot" id="dot" type="button" aria-label="小智">智</button>
+  </div>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  var LS = window.YL_LS;
+  var $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search);
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* ── 外链模式：?url=... ─────────────────────────────────────
+     地址只由后端白名单给出（algo/official_sites.py），前端一个字符都不补。
+     少写一个字母就可能落到别人注册的网站上，那种站就是等着老人填身份证的。
+     所以这里只做三件事：显示它是哪家、尝试嵌进来、嵌不进来就给降级按钮。 */
+  var extUrl = (qs.get("url") || "").trim();
+  if (extUrl) {
+    document.title = "看官网 · 银龄智声";
+    var page = document.querySelector("main.page");
+    if (page) page.classList.add("hide");
+    $("external").classList.remove("hide");
+    $("spk").classList.add("hide");          // 外链模式不播报，留着按钮反而让人以为坏了
+
+    var shownName = (qs.get("name") || "").trim() || "官方网站";
+    var isLocal = extUrl.charAt(0) === "/";
+    var host = "";
+    try { host = isLocal ? "" : new URL(extUrl, location.href).host; } catch (e) { host = ""; }
+
+    $("sitename").textContent = shownName;
+    $("badge").textContent = isLocal ? "小智这儿" : (qs.get("official") === "1" ? "官网" : "网页");
+    // 地址栏只放域名，像真浏览器那样 —— 名称在下面那行，两处不重复占地方
+    $("url").innerHTML = "<b>" + esc(host || "小智这儿") + "</b>";  // 锁图标在 .addr 里已有，别再叠一个
+    var h1 = document.querySelector(".topbar h1");
+    if (h1) h1.textContent = "看官网";
+    var pet = $("pet");
+    if (pet) pet.classList.add("hide");
+
+    var src = (qs.get("source") || "").trim();
+    var note = (qs.get("note") || "").trim();
+    $("srcline").textContent = src
+      ? "这个网址的出处：" + src + "。" + (note ? note + "。" : "")
+      : "这个网址是小智这边核实过的入口。";
+
+    var frame = $("frame");
+    var mask = $("fbmask");
+    frame.src = extUrl;
+
+    function showFallback(why) {
+      if (mask.dataset.done === "1") return;
+      mask.dataset.done = "1";
+      if (why === "slow") {
+        $("fbtitle").textContent = "这家网站打开得慢";
+        $("fbtext").textContent = "上面要一直是空白，就点下面的按钮，用手机自己的浏览器打开，一般会快些。";
+      }
+      mask.classList.remove("hide");
+    }
+
+    /* 判断真的嵌进来了没有：
+       跨域正常加载时 contentDocument 是 null（浏览器不让碰）；
+       被 X-Frame-Options 拒绝时，浏览器塞进来的是 about:blank，
+       能拿到 document，但里面空空如也。 */
+    frame.addEventListener("load", function () {
+      var d = null;
+      try { d = frame.contentDocument; } catch (e) { d = null; }
+      if (d && (!d.body || d.body.children.length === 0)) { showFallback("blocked"); return; }
+      if (d && d.location && /^about:blank/.test(d.location.href)) { showFallback("blocked"); return; }
+      mask.classList.add("hide");
+    });
+    setTimeout(function () {
+      if (mask.classList.contains("hide")) showFallback("slow");
+    }, 6000);
+
+    $("openOut").addEventListener("click", function () { location.href = extUrl; });
+
+    $("back").addEventListener("click", function () {
+      if (history.length > 1) history.back();
+      else location.href = "chat.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+    });
+    return;
+  }
+
+  var k = qs.get("k") || "pay";
+  var petOn = qs.get("pet") !== "0";
+  var speechOn = (LS.get("ylzs_speak") || "on") === "on";
+
+  /* 2026-12-11 晚：步骤改成**问后端要**。
+     原来这里（以及 app.js 的 window.YL.SVC）写死四步，第一步是「微信里搜网上国网」。
+     老人用支付宝交费，那四步一句都用不上 —— 用户原话：「具体软件一换，
+     如微信缴费换支付宝，直接全没用了。」
+     现在步骤只存在 v2api/service.py 一处：进来先按本地那份渲染（页面不能空着），
+     同时问 /api/v2/service/plan 要这一件事的现行做法，拿到就换掉。
+     带上 ?app=支付宝 就按支付宝的入口说；不带就是通用流程。 */
+  var SVC = window.YL.SVC || {};
+  var SITE = SVC.SITE || {};
+  var STEPS = SVC.STEPS || {};
+  if (!Object.keys(STEPS).length) {
+    /* app.js 没加载成功时不能装作有步骤 —— 空数组会让 $("steps") 一直是空的，
+       老人看到一张空页还不知道为什么。 */
+    document.body.insertAdjacentHTML("afterbegin",
+      '<p style="padding:20px;font-size:20px">这一页没加载全，回小智那页再说一次「交电费」试试。</p>');
+  }
+
+  /* 本地那份只当断网时的占位。**k 不在本地表里时不许拿交费那四步冒充**：
+     老人打开「坐公交」看见「微信里搜网上国网」，会真去搜（2026-12-11 加公交时
+     就差一点犯这个错）。所以先写一句「正在取」，后端回来立刻换掉。 */
+  var steps = STEPS[k] || [];
+  if (!steps.length) {
+    $("steps").innerHTML = '<div class="step on"><div class="n">1</div>' +
+      '<div class="t"><b>正在取这一步的做法</b>' +
+      '<span>稍等一下，小智这就把步骤摆上来。</span></div></div>';
+  }
+  var site = SITE[k] || SITE.pay;
+  var cur = 0;
+
+  $("url").innerHTML = '官方：<b>' + site.name + "</b> · " + site.host;
+
+  function render() {
+    if (!steps.length) return;        /* 还没拿到步骤：留着上面那句「正在取」 */
+    var box = $("steps");
+    box.innerHTML = "";
+    var s = steps[cur];
+    /* 一屏一步（2026-12-10）。原来这里把四步全列出来，老人一眼看见的是
+       「流程」两个字，对不上他自己手机上的界面，也会误以为要一次做完四件。
+       现在只给当前这一步，进度另起一行写「第 X 步，共 4 步」。
+       顺序、内容、密码那一步的闭嘴规则，一样没动。 */
+    var d = document.createElement("div");
+    d.className = "step on" + (s.secret ? " secret" : "");
+    d.innerHTML = '<div class="n">' + (cur + 1) + "</div>" +
+                  '<div class="t"><b>' + s.b + "</b><span>" + s.s + "</span></div>";
+    box.appendChild(d);
+    if ($("prog")) $("prog").textContent = "第 " + (cur + 1) + " 步，共 " + steps.length + " 步";
+
+    var bub = $("bub");
+    bub.textContent = s.say;
+    bub.className = "bub" + (s.secret ? " secret" : "");
+    $("prev").disabled = cur === 0;
+    $("next").textContent = cur === steps.length - 1 ? "办完了" : "下一步";
+    if (petOn && speechOn) YL.speak(s.say, {});
+  }
+  // 不陪伴模式：只留一个小圆点，不自动说话
+  if (!petOn) {
+    $("pet").classList.add("min");
+    $("bub").classList.add("hide");
+  }
+
+  $("dot").addEventListener("click", function () {
+    var s = steps[cur];
+    if (!petOn) {                      // 不陪伴：点一下才开口，且只开这一次
+      var bub = $("bub");
+      bub.classList.remove("hide");
+      bub.textContent = s.say;
+      YL.speak(s.say, {});
+      petOn = true;
+      $("pet").classList.remove("min");
+      setTimeout(function () { $("pet").classList.add("min"); }, 6000);
+      return;
+    }
+    YL.speak(s.say, {});
+  });
+
+  $("prev").addEventListener("click", function () {
+    if (cur > 0) { cur--; render(); }
+  });
+  $("next").addEventListener("click", function () {
+    if (cur < steps.length - 1) { cur++; render(); return; }
+    YL.speak("办完了。要是还差点什么，回小智那页跟我说一句。", {});
+    setTimeout(function () {
+      location.href = "chat.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+    }, 1200);
+  });
+
+  $("spk").setAttribute("aria-pressed", String(speechOn));
+  $("spk").innerHTML = '<span class="svgi" data-ic="speaker" aria-hidden="true"></span>';
+  $("spk").addEventListener("click", function () {
+    speechOn = !speechOn;
+    LS.set("ylzs_speak", speechOn ? "on" : "off");
+    $("spk").setAttribute("aria-pressed", String(speechOn));
+    $("spk").innerHTML = '<span class="svgi" data-ic="speaker" aria-hidden="true"></span>';
+    if (!speechOn) YL.speakStop();
+  });
+
+  $("back").addEventListener("click", function () {
+    if (history.length > 1) history.back();
+    else location.href = "phone.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+  });
+
+  render();
+
+  /* 问后端要现行步骤（2026-12-11 晚）。失败就留着本地那份 —— 页面已经能看，
+     不再弹一句「网络异常」把老人挡在外面。 */
+  (function () {
+    var map = { pay: "pay_elec", reg: "reg", car: "car", bus: "bus" };
+    var task = qs.get("task") || map[k] || "pay_elec";
+    var appName = qs.get("app") || "";
+    var url = "/api/v2/service/plan?task=" + encodeURIComponent(task) +
+              "&app_name=" + encodeURIComponent(appName);
+    fetch(url).then(function (r2) { return r2.json(); }).then(function (d) {
+      if (!d || !d.ok || !(d.steps || []).length) return;
+      steps = d.steps;
+      cur = 0;
+      /* 标题边上那句「共 X 步」也要跟着换，否则后端给了五步、屏幕还写四步。 */
+      render();
+    }).catch(function () {});
+  })();
+})();
+</script>
+</body>
+</html>

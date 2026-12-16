@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小智 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  /* 字号要在样式表之后、正文之前落到 <html> 上，否则大字号用户会先看见
+     一屏小字再跳成大字。这里只读一次 localStorage，别加别的逻辑。 */
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  .topbar > a.iconbtn { font-size: var(--fs-sm); font-weight: 700; }
+  /* 底部只有输入行 + 一排 tab；对话区把余下高度全吃掉。 */
+  .dock { padding: 8px 12px 10px; }
+  /* 2026-12-12：原来 14px。用户真机截图里「功能区域」的第三行
+     （输入框菜单）被输入行切掉一半 —— 滚到底时最后一行紧贴着输入行上沿，
+     屏幕上看就是「这一行只露出半个字」。留 26px，最后一行离输入行有一指宽，
+     看得清是完整的。 */
+  .msgs { padding-bottom: 26px; }
+  /* 桌宠：从「打电话 → 1 讲讲怎么用」回来时出现，说完自动缩成小圆。
+     它不挡输入行，悬在输入行上方偏右，老人要关掉点小圆就行。 */
+  .pet { position: absolute; right: 16px; bottom: 176px; z-index: 45; display: none; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .pet.on { display: flex; }
+  /* 气泡改成纸底 + 墨边：原来那块砖橙实底是全页最重的一块颜色，
+     把下面的话都压住了。桌宠说的是「我在这儿」这种轻声话，
+     不该比小智的正式回答还响。尖角朝右下（对着小圆）。 */
+  .pet .bub {
+    max-width: 240px; padding: 12px 14px;
+    border-radius: 16px 16px 4px 16px;
+    background: var(--card); color: var(--ink);
+    border: 1.5px solid var(--line);
+    font-size: var(--fs-sm); font-weight: 600; line-height: 1.55;
+    box-shadow: 0 8px 20px rgba(43,37,32,.18);
+  }
+  /* 桌宠：它本身就是小智那台机器，不是「一个框里放小智」。
+     所以和对话头像一样不画边框、不画底色，只留一层投影让它浮起来 ——
+     纸壳自带墨边，再加框就是方框套方框。 */
+  .pet .dot {
+    width: 60px; height: 60px;
+    border: none; background: none; padding: 0;
+    display: grid; place-items: center;
+    box-shadow: 0 8px 22px rgba(43,37,32,.26);
+    border-radius: 18px;
+  }
+  .pet .dot svg { width: 100%; height: 100%; display: block; }
+
+  /* 通知条和「今天的事」都在对话区上方，对话区自己的上内边距可以小一点：
+     两条已经把它和标题栏隔开了，再来 18 就是三段空白。 */
+  .msgs { padding-top: 12px; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <!-- 顶栏三段：左「社区」/ 中「小智」（绝对居中，点进设置）/ 右「播报开关」。
+       2026-11-19 把「灵」从小精灵入口挪走了：360px 宽的手机上，
+       左「社区」64 + 右「灵」64 + 右「播报」64 + 三个 8px 间距 = 216，
+       中间只剩 124px，而标题 91px 居中后会占到 214px ——
+       和「灵」重叠 11px，点「灵」的左边会跳进设置页。这就是「按键错位、点了没用」。
+       小精灵入口移到下面的功能面板，那儿放得下。 -->
+  <header class="topbar">
+    <a class="iconbtn" href="community.html?v=__V__" aria-label="去社区">社区</a>
+    <button class="tcenter" id="title" type="button" aria-label="小智，点一下进设置">
+      小智<span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <span class="spacer"></span>
+    <button class="spk" id="speak" type="button" aria-pressed="true" aria-label="语音播报开关"></button>
+  </header>
+
+  <!-- ① 通知条：标题栏正下方（2026-11-22 按用户要求从消息流里搬上来）。
+         原来这些「不转账、不点链接」的提示是插在对话里的，说两句话就被顶走了。
+         现在钉在这里：有新提示就换掉旧的，没有就整条不显示，不占高度。 -->
+  <div class="nbar" id="nbar" hidden>
+    <span class="nt" id="nbartx"></span>
+    <button class="nx" id="nbarx" type="button" aria-label="关掉这条提示">知道了</button>
+  </div>
+
+  <!-- ② 今天的事：只有一行。细节在抽屉里 —— 一屏摊四条字，老人不知道先看哪条。
+         这一行由 assets/elf.js 的 mountToday 画，和「小包」那屋是同一个组件。 -->
+  <div id="todayhost"></div>
+
+  <main class="msgs" id="msgs" aria-live="polite">
+    <!-- 这里原来有一条常驻的「往上滑，以前说的都还在 / 按天看」。
+         2026-12-05 用户要求删掉：它一直占着对话区最上面一行，
+         而他真正想要的是「老人问了，才告诉他怎么翻」。
+         现在这件事改由小智用话答（social.history_where）——
+         不问不占地方，问了才说，而且说的是「往上滑」这个真动作：
+         最新的话在最下面，以前的都在上头，往下滑只会滑到底。 -->
+  </main>
+
+  <!-- 翻上去看历史时冒出来的「回最下面」 -->
+  <button class="tobottom" id="tobottom" type="button">回最下面 ↓</button>
+
+  <div class="dock">
+    <div id="composer"></div>
+
+    <!-- 打不动字怎么办（2026-12-07 按用户真机实测改）。
+         原来写「长按空格说」，指的是手机输入法自带的语音键。问题是：
+         老人看见这行字的时候键盘还没弹出来，屏幕上根本没有"空格"这个东西 ——
+         他低头找一个不存在的键。用户原话：「不是点击空格，是点击我们输入框中的麦克风」。
+         现在指的就是输入框右边那颗话筒键：按住说、松手变成文字，
+         真走 getUserMedia → /api/v2/asr（华为云一句话识别），不是桩数据。
+         但话筒只有 https 下才给（浏览器硬约束），所以 http 打开时由 app.js
+         把这行换成「用键盘上的小话筒说」—— 两种环境都不说假话。 -->
+    <p class="imehint" id="imehint">打不动字，点右边的话筒说</p>
+
+    <!-- 功能面板：点输入行最右边的＋切出来（2026-11-24 按实测删了两个键）。
+         删掉的：
+           · 「打给家里人」—— 我们没有替老人拨号的能力，点了只会跳到一个
+             要他自己按绿键的页面，等于挂了一块假招牌。真要跟人说话，
+             走下面的「小精灵」（跟小包说两句），或者直接用手机拨号。
+           · 「发位置」—— 网页在 http 下根本拿不到定位，点了就报「要 https」，
+             老人以为是自己手机坏了。他现在说一句「我在菜市场」更准。
+         剩下三格正好一行，每格能再大一圈。 -->
+    <div class="fmenu" id="fmenu">
+      <!-- 2026-12-10 加标题：这颗键原来只叫「＋」，老人说不出它是什么，
+           介绍里写「点＋」更是只有我们自己看得懂。现在面板自己有名字。 -->
+      <div class="fmenuhead">输入框菜单</div>
+      <!-- 2026-12-01：按钮文案从「相册图片 / 拍一张」改成「相册认字 / 拍照认字」。
+           用户要求必须让老人知道我们**只认字、不认画** ——
+           写在结果里只能事后知道，写在这里是发之前就知道。
+           这样他发孙子的照片之前，心里大概有数，不至于以为我们冷冰冰。 -->
+      <button type="button" data-act="album"><span class="ic">🖼</span>相册认字</button>
+      <button type="button" data-act="camera"><span class="ic">📷</span>拍照认字</button>
+      <button type="button" data-act="file"><span class="ic">📄</span>传文件</button>
+      <!-- 2026-12-04 用户要求加：打电话 —— 是跟小智语音聊天，不是给真人拨号。
+           跟 11-24 删掉的那个「打给家里人」不是一件事，别混：
+           那个要替老人拨号，我们没这个能力，点了只能是假招牌；
+           这个是**换一种说法的方式** —— 点开进通话界面，它说一句、您说一句，
+           每句回复都念出来，跟豆包那种语音聊天一样，全程不离开我们自己的服务。
+           做成整行宽（不塞进 moreline），因为老人想说话的时候比想认字的时候多。 -->
+      <button type="button" data-act="call" class="wide"><span class="ic">📞</span>打电话<span class="d">跟小智说话</span></button>
+      <div class="moreline">
+        <!-- 2026-12-10：「办事」改成「陪您办」。办事是我们的服务，不是一个功能；
+             写「办事」老人以为是替他办（我们只陪，不代劳），
+             写「陪您办」才是这句产品承诺的原话。 -->
+        <button type="button" data-act="pay"><span class="ic">🏪</span>陪您办</button>
+        <button type="button" data-act="memo"><span class="ic">📝</span>记一下</button>
+        <button type="button" data-act="help"><span class="ic">📖</span>常识</button>
+        <button type="button" data-act="elf"><span class="ic">🌿</span>小精灵</button>
+      </div>
+    </div>
+
+    <!-- 三个隐藏的文件入口：相册不带 capture，安卓/iOS 才会先给相册；
+         拍照单独一个带 capture=environment，点了直接开后置相机。 -->
+    <input type="file" id="pickalbum" accept="image/*" hidden>
+    <input type="file" id="pickcamera" accept="image/*" capture="environment" hidden>
+    <input type="file" id="pickfile" hidden>
+  </div>
+
+  <nav class="tabbar">
+    <a href="community.html?v=__V__"><span class="k">🏘</span>社区</a>
+    <a href="chat.html?v=__V__" aria-current="page"><span class="k">💬</span>小智</a>
+    <a href="me.html?v=__V__"><span class="k">👤</span>我的</a>
+  </nav>
+
+  <!-- 桌宠：打电话页按「1 讲讲怎么用」回来时出现 -->
+  <div class="pet" id="pet">
+    <div class="bub" id="petbub">我在这儿呢。这页就是跟我说话，按住话筒说就行。</div>
+    <button class="dot" id="petdot" type="button" aria-label="小智桌宠"></button>
+  </div>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script src="assets/elf.js?v=__V__"></script>
+<script>
+  YL.initChat();
+
+  // 标题进「小智设置」：音色、方言、背景、字号、聊天记录搜索都在那一页
+  document.getElementById("title").addEventListener("click", function () {
+    location.href = "settings.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+  });
+
+  // 通知条上的「知道了」：关掉就是关掉，下次有新提示才会再出现
+  (function () {
+    var x = document.getElementById("nbarx");
+    if (x) x.addEventListener("click", function () {
+      document.getElementById("nbar").hidden = true;
+    });
+  })();
+
+  /* ── 今天的事：一行 + 抽屉（2026-11-22）─────────────────────
+     用户要求「默认只显示一行，点击即展开抽屉，可于此具体查阅今日任务」。
+     组件写在 assets/elf.js 里，和小包那屋共用一份 —— 两个页面各写一套
+     必然长歪，而且改一次要改两处。没领养小包时就装不上，这一行自动消失。 */
+  (function () {
+    if (!window.YL || !YL.elf) return;
+    var td = YL.elf.mountToday(document.getElementById("todayhost"), { goHref: "elfremind.html" });
+    /* 同一件事两页都得管：从打卡页回来若走的是浏览器缓存复原，
+       那条「打个卡就成」不会自己消失（见 assets/elf.js 的 wrap.hidden）。 */
+    window.addEventListener("pageshow", function () {
+      if (td && td.refresh) td.refresh();
+    });
+  })();
+
+  /* ── 一起说话：开关搬去设置页了（2026-11-24 按实测改）──────────
+     原来这里钉着一条常驻横幅：小包在小智这儿 / 让它回屋。
+     用户实测说「一直有弹窗，实际是不该有的，直接删，这个拉入与取消的
+     功能应放在小智的设置页面」。所以对话页不再占那一行 ——
+     聊天时最要紧的是让对话多两行高度。
+     开关在「标题栏的小智 ▾ → 小包（AI 宠物）」里，改完回来这一页就生效。 */
+
+  /* 调试/截图：?svc=1 直接开「陪您办」浮层，看它长什么样。
+     2026-12-11 晚改：浮层不再有「三格业务」，所以只能开一个空的壳
+     —— 它的正文由后端下一句话填，单独打开就是一句话都没有。
+     真要截这一步的图，得先把对话走到「老人答应开小窗」那一轮。 */
+  (function () {
+    if (new URLSearchParams(location.search).get("svc") === null) return;
+    if (window.YL && window.YL.svcWin) {
+      setTimeout(function () { window.YL.svcWin.open(""); }, 120);
+    }
+  })();
+
+  /* 微信里念不出声（2026-11-24 手机实测）。
+     X5 内核里 speechSynthesis 这个对象在、speak() 也不报错，就是一个音都不出。
+     能力检测抓不到，只能认 UA。不在这儿挂一条常驻提示 ——
+     首屏本来就挤（用户刚说过提示太长），改成老人自己点「播报」时再说一句： 
+     那是他想要声音的那一刻，这时候告诉他怎么弄才有用。 */
+  (function () {
+    if (!/MicroMessenger/i.test(navigator.userAgent || "")) return;
+    var b = document.getElementById("speak");
+    if (!b || !window.YL || !YL.toast) return;
+    b.addEventListener("click", function () {
+      setTimeout(function () {
+        if (b.getAttribute("aria-pressed") !== "true") return;
+        YL.toast(document.querySelector(".phone") || document.body,
+          "微信里念不出声。点右上角「•••」→「在浏览器打开」");
+      }, 80);
+    });
+  })();
+
+  /* ── 小包到点来敲门（用户定的通知规则）─────────────────────
+     规则原话：「如小包已进入与主 AI 的聊天中，便在此三『人』聊天群中进行提醒，
+     否则，在老人进入小包的聊天界面时提醒」。
+     所以这里只管前一半：小包在这儿，就在这条对话里说一句；
+     它不在（inChat = false），就什么都不做，留给 elf.html 去说 ——
+     两个地方同时弹一遍，老人会以为有两件事。
+     「已进入软件」这个时机就是页面打开这一刻：网页没有后台，
+     这是我们能做到的、不骗人的那半。 */
+  (function () {
+    var E = window.YL && window.YL.elf;
+    if (!E || !E.adopted()) return;
+    var st = E.read();
+    if (!st.inChat) return;
+    var list = E.pendingNotices();
+    if (!list.length) return;
+    var one = list[0].item;
+    var text = "我来提一句：" + E.noticeText(one);
+    var keys = list.map(function (x) { return x.key; });
+    // 等 initChat 的开场白落地再说，两句挤在一起分不清谁在说
+    setTimeout(function () {
+      if (YL.chatPush) YL.chatPush("elf", text);
+      E.markFired(keys);
+      // 装成 App / https 下才推得出去；网页版推不了，见提醒页那句实话
+      E.notifyIfPossible("小包提醒您", text);
+    }, 1400);
+    setTimeout(function () {
+      if ((localStorage.getItem("ylzs_speak") || "on") === "on") YL.speak(text, { voice: st.voice });
+    }, 1700);
+  })();
+
+  /* 小精灵被拉进来 / 请回屋时，在这里说一句（2026-11-22 加）。
+     标记由小精灵设置页写，这里读完就删 —— 只说一次。
+     用 setTimeout 是为了等 initChat 的开场白先落地，不然两句挤在一起，
+     老人分不清哪句是小智说的、哪句是小包说的。 */
+  (function () {
+    var told = "";
+    try { told = localStorage.getItem("ylzs_elf_told") || ""; } catch (e) {}
+    if (!told) return;
+    try { localStorage.removeItem("ylzs_elf_told"); } catch (e) {}
+    if (!window.YL || !YL.chatPush) return;
+    var text = told === "in"
+      ? "我也在这儿。您跟小智说话，我也听着；想歇会儿，就回屋叫我。"
+      : "那我先回屋了。有事叫我，我一直都在。";
+    setTimeout(function () { YL.chatPush("elf", text); }, 800);
+  })();
+
+  /* 桌宠：只有从「打电话 → 讲讲怎么用」过来（?pet=1）才叫出来，
+     平时不挂在屏幕上——常驻的宠物在老人眼里就是个挡住字的贴纸。 */
+  (function () {
+    var want = new URLSearchParams(location.search).get("pet") === "1";
+    if (!want) return;
+    var pet = document.getElementById("pet");
+    pet.classList.add("on");
+    document.getElementById("petdot").innerHTML = (window.YL && YL.FACE_AI) || "";
+    try { localStorage.removeItem("ylzs_pet"); } catch (e) {}
+    setTimeout(function () {
+      if ((localStorage.getItem("ylzs_speak") || "on") === "on") {
+        YL.speak("我在这儿呢。这页就是跟我说话，按住话筒说就行。", {});
+      }
+    }, 400);
+    document.getElementById("petdot").addEventListener("click", function () {
+      pet.classList.remove("on");
+    });
+  })();
+</script>
+</body>
+</html>

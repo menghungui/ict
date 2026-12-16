@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>帖子 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  .who { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--ink-3); }
+  .who .ava { width: 46px; height: 46px; border-radius: 50%; background: #cbbf9f; display: grid; place-items: center; color: #4a443b; font-weight: 700; }
+  /* 标题和正文在详情页也分两栏（2026-12-14，跟社区卡片同一套语言）。
+     数据仍然只有 text 一个字段，切法走 assets/app.js 的 YL.splitPost ——
+     列表和详情共用一份，才不会「列表有标题、点进去没了」。
+     详情页正文要能读长文：字号回到 --fs-base、字重 400、行高 1.75，
+     不再像原来那样整段 600 加粗（加粗只该给标题一家）。 */
+  .btitle {
+    margin: 14px 0 0;
+    font-size: var(--fs-lg);
+    font-weight: 900;
+    line-height: 1.36;
+    letter-spacing: -.2px;
+    word-break: break-word;
+  }
+  /* 标签上写了 hidden 就必须配这一行 —— `.btitle` 没有自己的 display，
+     但留着配对是给下一个改样式的人上一道锁（本项目栽过：`.delrow{display:flex}`
+     配 hidden 从来没生效，见下面那段注释）。 */
+  .btitle[hidden] { display: none; }
+  /* 正文不留 clamp：详情页就是「看完整内容」的那一屏。
+     标题和正文发出去时是两段（后端只有 text 一个字段，用换行分开）。
+     不加 pre-wrap，换行会被当空格吞掉，标题和正文粘成一句话 ——
+     老人写了标题，看着像白写。 */
+  .body { margin-top: 10px; font-size: var(--fs-base); font-weight: 400; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+  .nums { margin-top: 12px; font-size: var(--fs-sm); color: var(--ink-3); }
+  .nums b { color: var(--ink-2); }
+  .upbtn { margin-top: 14px; }
+  .upbtn[disabled] { background: var(--brand-soft); color: var(--brand); border-color: var(--brand-soft); box-shadow: none; }
+  .reply { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .reply:last-child { border-bottom: none; }
+  /* 每条回应的头一行：名字 + 时间 + 右边的赞（2026-12-15 用户要求
+     「评论需要显示评论时间，再加个点赞功能吧」）。
+     赞做成 44px 高的胶囊 —— 老人手指粗，小字链接点不中。 */
+  .reply .rhead { display: flex; align-items: center; gap: 8px; }
+  .reply .rn { font-size: var(--fs-sm); color: var(--ink-3); font-weight: 700; }
+  .reply .rtime { font-size: var(--fs-sm); color: var(--ink-3); }
+  .reply .rlike {
+    margin-left: auto;
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-width: 64px; min-height: 44px; padding: 0 12px;
+    border: 1.5px solid var(--line-2); border-radius: 999px;
+    background: var(--bg); color: var(--ink-2);
+    font-family: inherit; font-size: var(--fs-sm); font-weight: 700;
+  }
+  .reply .rlike .svgi { width: 18px; height: 18px; }
+  .reply .rlike[aria-pressed="true"] {
+    color: var(--brand); border-color: var(--brand); background: var(--brand-soft);
+  }
+  .reply .rlike[disabled] { cursor: default; }
+  .reply .rt { margin-top: 4px; }
+  /* 「前面还有 N 条」那颗（2026-12-14）。整宽一行、虚线边、44 高：
+     这一屏最后一件能做的事，不许做成一行小灰字 —— 老人找不到小字。 */
+  .morebtn {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin: 14px 0 2px;
+    padding: 0 12px;
+    border: 1.5px dashed var(--line-2);
+    border-radius: 12px;
+    background: none;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: var(--fs-base);
+    font-weight: 700;
+  }
+  .morebtn:active { background: var(--bg-2); }
+  /* 详情页内容一定超过一屏。只有把 .phone 钉成视口高、让 .page 自己滚动，
+     底部说话栏才粘得住；否则整页滚动，粘贴失效，老人仍要滑到底。 */
+  .phone { height: 100vh; height: 100dvh; }
+
+  /* 说话栏是手机画框的「脚」，不是正文里的一块（2026-12-14）。
+     原来用 `position: sticky; bottom: 0` 挂在正文末尾：整页只有一两条回应时，
+     它停在正文下面、离手机底边还有一大截空白，看着像没做完 ——
+     用户截图原话「输入框应该在底部呀」。
+     sticky 只在「内容已经超过一屏」时才粘得住，正好漏掉了最常见的短页。
+     现在把它挪出滚动区（.page 之外、.phone 之内），正文自己滚，栏永远在底。 */
+  .replybar {
+    flex: 0 0 auto;
+    padding: 10px 14px 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    background: var(--bg); border-top: 1px solid var(--line);
+  }
+  /* 栏挪出去以后，正文的下内边距要还回来（原来为了让栏贴边改成 0，
+     现在栏不在正文里了，留 0 会让最后一条回应紧贴栏线）。 */
+  .page { padding-bottom: 14px; }
+  .dangerlink { flex: 0 0 auto; white-space: nowrap; background: none; border: none; color: var(--ink-2); font-size: var(--fs-sm); text-decoration: underline; min-height: var(--tap); padding: 0 8px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  /* 自己的帖子才有这一行。放正文卡外面、右对齐：
+     摆在卡片里会跟「顶一下」挤在一起，老人分不清哪个是哪个。 */
+  .delrow { display: flex; justify-content: flex-end; margin-top: 8px; }
+  /* 2026-12-14 补：`hidden` 单独用是不管用的。
+     `hidden` 靠的是浏览器默认样式 `[hidden]{display:none}`，而上面一条
+     `.delrow{display:flex}` 是站点自己的规则，优先级更高 —— 结果是「藏」
+     从来没生效过：刘凤的帖子底下也一直挂着「删掉这条」。
+     凡是「类里写了 display」又要用 hidden 收的，必须补这一行配对。 */
+  .delrow[hidden] { display: none; }
+  /* 取数前先藏着的几块（2026-12-15）。`.section-title` 等自带 display，
+     必须补 [hidden] 配对，否则「藏」只是属性在、眼睛照样看见（参见 .delrow 那段）。 */
+  #loading[hidden], #postCard[hidden], #repliesTitle[hidden],
+  #replies[hidden], .replybar[hidden], .gone[hidden] { display: none; }
+
+  /* 配图：横滑。点一下看大图，再点一下关掉 —— 不设「×」，老人找不到那个叉。 */
+  .pics { display: flex; gap: 10px; overflow-x: auto; margin-top: 12px; padding-bottom: 4px; }
+  .pics:empty { display: none; }
+  /* 帖子不在了（2026-12-10）。演示数据删掉之后，点开一条被删的帖子
+     就会走到这一屏 —— 要把话说清楚，而不是留一张空白卡片。 */
+  .gone {
+    margin: 24px 4px;
+    padding: 22px 18px;
+    border-radius: 14px;
+    background: var(--bg-2);
+    border: 1px solid var(--line-2);
+    font-size: var(--fs-base);
+    line-height: 1.8;
+    color: var(--ink-2);
+    text-align: center;
+  }
+  /* 还在复核的那条，一进详情就说清楚（2026-12-10）。
+     不说的话，这一页跟已经发出去的一模一样，老人回社区找不到，
+     会以为没发成再发一遍。用「注意」那套黄，和防诈卡同一个语义。 */
+  .reviewtip {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--warn-bg);
+    border-left: 5px solid var(--warn-line);
+    font-size: var(--fs-sm);
+    line-height: 1.7;
+    color: var(--ink-2);
+  }
+  .pics img {
+    flex: 0 0 auto; width: 200px; height: 200px; object-fit: cover;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--bg-2);
+  }
+  .picbig {
+    position: fixed; inset: 0; z-index: 70;
+    display: none; place-items: center;
+    background: rgba(12, 10, 8, .95);
+  }
+  .picbig.on { display: grid; }
+  .picbig img { max-width: 94%; max-height: 88%; border-radius: 8px; }
+
+  /* 求助帖那行状态（2026-12-13）。不另开一张卡 ——
+     它说的是这条帖子的事，就该待在这条帖子里面，
+     飘到下面去会像另一条内容。 */
+  .helpstate {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-top: 14px; padding-top: 14px;
+    border-top: 1px dashed var(--line-2);
+  }
+  .helpstate[hidden] { display: none; }
+  .helpstate .hs {
+    flex: 1 1 auto; min-width: 0;
+    font-size: var(--fs-sm); font-weight: 800; color: var(--brand);
+  }
+  /* 已解决：灰下来。它不是坏消息，但也不该再喊人 */
+  .helpstate.done .hs { color: var(--ink-3); }
+  .solvesm {
+    flex: 0 0 auto;
+    /* .btn 基础样式是 width:100%（整宽主按钮），这里必须改回 auto ——
+       不改的话它会把上面那句状态挤成一行两个字，或者自己掉到第二行。 */
+    width: auto;
+    min-height: 44px; padding: 0 16px;
+    font-size: var(--fs-sm);
+    border-radius: 12px;
+  }
+  .solvesm[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>这一条</h1>
+    <button class="iconbtn ghost" tabindex="-1" aria-hidden="true">…</button>
+  </header>
+
+  <main class="page" id="page">
+
+    <!-- 取数前只显示这一句（2026-12-15）。原来静态 HTML 里写着
+         「楼上半夜老有动静 / 谁知道该找谁说？ / 回应 3」这些演示字，
+         网慢半拍时老人看到的是**一条别人的帖子和一堆空回应框**，
+         像是加载坏了，也像后台没清干净 —— 用户截图抓到的就是这个状态。
+         现在真内容全部等取到了再露面，取不到由脚本换成「不在了」。 -->
+    <div class="gone" id="loading">正在取这一条，稍等一下…</div>
+
+    <div class="card" id="postCard" hidden>
+      <!-- 这三个位置是脚本填的，静态 HTML 里留空 ——
+           原来写着「王秀英 · 2 小时前」，是演示数据；后端慢半拍时
+           会先闪一下别人的名字，老人以为自己点错了帖子。 -->
+      <div class="who"><span class="ava" id="ava"></span><span id="name"></span> · <span id="time"></span></div>
+      <!-- 标题单开一栏（2026-12-14）。没有标题的老帖这一栏藏起来，
+           正文自己顶上，不留空行。静态这里不写示例字：
+           写了就会在取数前闪出来（2026-12-15 用户截图里的「楼上半夜老有动静」）。 -->
+      <h2 class="btitle" id="btitle" hidden></h2>
+      <div class="body" id="text"></div>
+      <div class="reviewtip" id="reviewtip" hidden></div>
+      <!-- 配图（2026-12-10）：发帖页能带图，详情页必须显示。
+           横滑，不竖排——20 张竖排会把这一页撑成十几屏，老人以为帖子写得很长。 -->
+      <div class="pics" id="pics"></div>
+      <div class="nums" id="nums"></div>
+      <button class="btn primary upbtn" id="up"><span class="svgi" data-ic="thumb" aria-hidden="true"></span> 顶一下</button>
+
+      <!-- 求助帖的状态（2026-12-13）。用户原话：「求助贴需要可手动结束，
+           不然已解决的帖子就占资源了」。这一行做两件事：
+             · 已解决的，谁看都告诉一句「这件事过去了」，别的邻居不用再白跑一趟；
+             · 自己发的、还没解决的，给一颗「这件事解决了」。
+           不给「重新打开」：解决了又反悔是极少数，多一颗按钮只会多一次误点。 -->
+      <div class="helpstate" id="helpstate" hidden>
+        <span class="hs" id="hstext"></span>
+        <button class="btn solvesm" id="solve" type="button" hidden>这件事解决了</button>
+      </div>
+    </div>
+
+    <!-- 只有自己发的帖子才显示。见脚本里的 mine 判断 -->
+    <div class="delrow" id="delrow" hidden>
+      <button class="dangerlink" id="del" type="button">删掉这条</button>
+    </div>
+
+    <div class="section-title" id="repliesTitle" hidden>回应 <span id="rc">0</span></div>
+    <div class="card" id="replies" hidden></div>
+
+  </main>
+
+  <!-- 说话栏放在滚动区外面，是手机画框的最后一格（2026-12-14 挪的）。
+       原来它是正文末尾一块 `position:sticky`，短页时停在半空 —— 见样式里那段注释。
+       里面不再有「＋」：这一页没有菜单可开（ChatInput 的 onMenu 没给），
+       点下去 aria-expanded 会翻、面板不出来，老人只会以为手机坏了
+       —— 和 12-12「记一下」页、小包页是同一个病，同样用 more:false 治。 -->
+  <div class="replybar" id="replybar" hidden>
+    <div id="composer"></div>
+  </div>
+
+  <!-- 「不对劲」三选一弹窗已撤（2026-12-13），举报功能晚点再做。
+       HTML、脚本、样式、请求体四处一起撤 —— 只删 HTML 会留下
+       getElementById("flag") 为 null，后面所有监听全绑不上，页面看着正常、
+       按什么都没反应。后端 /flag 接口保留。 -->
+
+  <!-- 删帖前的二次确认。没有这一步等于没有后悔药：
+       老人手一抖点下去，一条帖子就没了，他自己都不知道发生了什么。 -->
+  <div class="sheet" id="sheetDel">
+    <div class="box">
+      <h3>这条要删掉？</h3>
+      <p>删了大家就看不到了。要是想留着，点下面那个。</p>
+      <div class="stack">
+        <button class="btn" id="d2" type="button">不删了，留着</button>
+        <button class="btn danger" id="d1" type="button">删掉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 标「解决了」前问一句（2026-12-13）。
+       标完就从求助那一段下来了，邻居不再上门 —— 万一他只是想先歇一会儿，
+       这一步能让他退回去。 -->
+  <div class="sheet" id="sheetSolve">
+    <div class="box">
+      <h3>这件事解决了？</h3>
+      <p>标上以后，它就从「求助」那一段下来了，邻居不会再来问。要是还没好，点下面那个。</p>
+      <div class="stack">
+        <button class="btn" id="sv2" type="button">还没好</button>
+        <button class="btn primary" id="sv1" type="button">解决了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 看大图：点一下开，点一下关 -->
+  <div class="picbig" id="picbig"><img id="picbigimg" alt="放大的图片"></div>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(async function () {
+  var qs = new URLSearchParams(location.search);
+  var id = qs.get("id") || "3";
+  var isNew = qs.get("new") === "1";
+
+  /* 演示兜底已删（2026-12-10）。
+     原来是李桂兰的猫、王秀英的楼上、张国强的梯子三条写死的帖子；
+     用户要求把虚拟数据全删掉，他要自己走一遍所有步骤录演示。
+     删掉以后有个后果必须接住：**取不到就是取不到**，
+     不许拿别的帖子顶上（原来 `DEMO[id] || DEMO[3]` 就是这么干的 ——
+     点开一条自己的帖子，看到的却是王秀英的楼上，这是最伤人的一种错）。
+     所以下面 MISSING 只填一句话，把「这条不在了」说清楚。 */
+  var MISSING = {
+    name: "", nickname: "", text: "", replies: [], images: [],
+    view: 0, up: 0, hours: null, review_status: "", missing: true
+  };
+
+  /* 时间文案统一在 assets/app.js 的 YL.when 里（2026-12-13 从这儿搬走的）。
+     原来这一份是 Math.round(h) + " 小时前" / Math.round(h/24) + " 天前"：
+     12 小时 25 分前会被说成「12 小时前」（这条对），但 22.4 小时前会说成
+     「22 小时前」、满一天还说「1 天前」—— 老人对不上日历是哪天。 */
+
+  /* 真数据优先。viewer 带上去，后端按「同一个人同一天只算一次浏览」去重。
+     t 是这条帖子的发帖凭据（2026-12-13）：带上它，后端才回 mine=true，
+     页面上才会出现「删掉这条 / 这件事解决了」。凭据是本机的，别人的帖子上没有。 */
+  var MY_OWNER = (window.YL && YL.myPostOwner) ? YL.myPostOwner(id) : "";
+  var d = await YL.req("/api/v2/posts/" + encodeURIComponent(id)
+    + "?viewer=" + encodeURIComponent(YL.session)
+    + (MY_OWNER ? "&t=" + encodeURIComponent(MY_OWNER) : ""));
+  if (!d || d.__err || d.detail) d = MISSING;
+  d.name = d.name || d.nickname || "邻居";
+  d.view = d.view != null ? d.view : (d.view_count || 0);
+  d.up = d.up != null ? d.up : (d.up_count || 0);
+  d.replies = d.replies || [];
+
+  /* 取不到这条帖子（被删了、或后端连不上）时，页面就说这件事，
+     底下那些「顶一下」「说一句」全部收起来 —— 对着一条不存在的帖子
+     还让人点赞、还让人回应，比空白更糟。 */
+  if (d.missing) {
+    var page = document.getElementById("page");
+    var gf = document.createElement("div");
+    gf.className = "gone";
+    gf.id = "gone";
+    gf.textContent = "这条帖子不在了，可能被发帖的人删了。您回社区看看别的。";
+    page.innerHTML = "";
+    page.appendChild(gf);
+    /* 说话栏已经挪到正文外面了（2026-12-14 挪的），
+       `page.innerHTML=""` 带不走它 —— 要单独摘掉，否则这一屏会对着
+       一条不存在的帖子留一个「说一句」，说了也没地方去。 */
+    var rb = document.querySelector(".replybar");
+    if (rb && rb.parentNode) rb.parentNode.removeChild(rb);
+    return;
+  }
+
+  /* 取到了才露面（2026-12-15）：取数前只留「正在取这一条…」，
+     不再让写死的示例帖和空回应框先闪出来。 */
+  document.getElementById("loading").hidden = true;
+  document.getElementById("postCard").hidden = false;
+  document.getElementById("repliesTitle").hidden = false;
+  document.getElementById("replies").hidden = false;
+
+  /* 配图（2026-12-10）。后端 to_card / 详情都给 images 数组；
+     老数据没有这一栏就是 []，不显示，不留空框。 */
+  var picsBox = document.getElementById("pics");
+  var big = document.getElementById("picbig");
+  var bigImg = document.getElementById("picbigimg");
+  (d.images || []).forEach(function (src) {
+    if (typeof src !== "string" || src.indexOf("data:image/") !== 0) return;  // 脏数据不上屏
+    var im = document.createElement("img");
+    im.src = src;
+    im.alt = "帖子配图";
+    im.addEventListener("click", function () {
+      bigImg.src = src;
+      big.classList.add("on");
+    });
+    picsBox.appendChild(im);
+  });
+  big.addEventListener("click", function () { big.classList.remove("on"); });
+
+  var newText = qs.get("text");
+  document.getElementById("name").textContent = isNew ? "我" : d.name;
+  document.getElementById("ava").textContent = (isNew ? "我" : d.name).slice(-2);
+  document.getElementById("time").textContent = isNew ? "刚发出去" : YL.when(d.created_at, d.hours);
+  /* 标题一栏、正文一栏（2026-12-14）。切法跟社区列表共用 YL.splitPost，
+     正文这里不截断 —— 详情页就是「点进来看完整内容」的那一屏。
+     只有正文没有标题时（老帖、一整段没标点的长贴），标题栏收起来。 */
+  var full = (isNew && newText) ? newText : (d.text || "");
+  /* 切法只此一份（assets/app.js 的 YL.splitPost）。这里的兜底只为一种情况：
+     手机缓存着上一版 app.js、页面脚本却是新的 —— 不兜底会在这里抛
+     「YL.splitPost is not a function」，整页白掉，只剩顶栏。
+     兜底也不另写一套切法：取不到就把整段当正文（宁可少一栏，不许白页）。 */
+  var sp = (YL && YL.splitPost) ? YL.splitPost(full) : ["", full];
+  var bt = document.getElementById("btitle");
+  if (sp[0]) {
+    bt.textContent = sp[0];
+    bt.hidden = false;
+  } else {
+    /* 静态 HTML 里那行示例标题必须先删掉再收起来：只写 hidden=true、
+       不清文本，下一版谁把 hidden 又丢了，页面上就会挂一条别人的标题 ——
+       本项目栽过一模一样的（`.delrow` 的 hidden 从来没生效）。 */
+    bt.textContent = "";
+    bt.hidden = true;
+  }
+  document.getElementById("text").textContent = sp[1] || sp[0] || "";
+
+  /* 审核状态要说给本人听（2026-12-10）。
+     queued = 发上去了、在人工复核，社区里暂时看不到；
+     pending = 被邻居举报，从社区撤下。
+     两句都不许写成「已发出」—— 他没发出，是交上去了。 */
+  var REVIEW_SAY = {
+    queued: "这条还在复核。社区里暂时看不到它，我们看一眼没毛病就放出来，最晚明天。",
+    pending: "这条被邻居举报了，暂时从社区撤下。我们在看，有结果就说给您。"
+  };
+  var reviewTip = document.getElementById("reviewtip");
+  if (reviewTip && REVIEW_SAY[d.review_status]) {
+    reviewTip.textContent = REVIEW_SAY[d.review_status];
+    reviewTip.hidden = false;
+  }
+
+  function n(v, u, r) {
+    if (v < 5) return "刚发出去，还没人看到";
+    var s = "<b>" + v + "</b> 人看过 · <b>" + u + "</b> 人顶";
+    s += r ? " · <b>" + r + "</b> 条回应" : " · 还没人回应";
+    return s;
+  }
+
+  var view = isNew ? 0 : d.view;
+  var ups = isNew ? 0 : d.up;
+  var reps = isNew ? 0 : d.replies.length;
+  var upBtn = document.getElementById("up");
+  var uped = false;
+  document.getElementById("nums").innerHTML = n(view, ups, reps);
+  document.getElementById("rc").textContent = reps;
+
+  upBtn.addEventListener("click", async function () {
+    if (uped) return;
+    uped = true;
+    upBtn.disabled = true;
+    var r = await YL.req("/api/v2/posts/" + encodeURIComponent(id) + "/up", {
+      method: "POST", body: { viewer: YL.session }
+    });
+    if (r && r.up_count != null) ups = r.up_count; else ups += 1;
+    upBtn.innerHTML = '<span class="svgi" data-ic="thumb" aria-hidden="true"></span> 顶过了';
+    document.getElementById("nums").innerHTML = n(view, ups, reps);
+  });
+
+  var box = document.getElementById("replies");
+  /* 回应最多摊开三条（2026-12-14）。用户原话：
+     「像如果有人评价的话，下方是可以看到评价内容的，参考此例图，
+      但我们的评价不展示这么多，最多展示三个，多余的需折叠」。
+
+     摊开的是**最后**三条，不是头三条。理由只有一条：
+     老人自己刚说完一句，刷新就看不见它，会以为没发上去、再说一遍。
+     列表按时间往后追加，最后三条里一定有他那句。
+     前面多出来的由那颗按钮明说「前面还有 N 条」—— 不写个「展开」了事，
+     他得知道自己是往哪儿展开。 */
+  var REPLY_SHOW = 3;
+  var repOpen = false;
+  function showReplies() {
+    box.innerHTML = "";
+    if (!reps && !d.replies.length) {
+      box.innerHTML = '<div style="color:var(--ink-2)">' +
+        (isNew ? "刚发出去，还没人看到。"
+               : "还没人回应。要不和我说说，我帮您把需求写明白，您重发一遍？") + '</div>';
+      return;
+    }
+    var list = d.replies;
+    var start = repOpen ? 0 : Math.max(0, list.length - REPLY_SHOW);
+    for (var i = start; i < list.length; i++) {
+      var r = list[i];
+      var w = document.createElement("div");
+      w.className = "reply";
+      if (r.id != null) w.setAttribute("data-rid", String(r.id));
+
+      var hd = document.createElement("div");
+      hd.className = "rhead";
+      var n1 = document.createElement("span");
+      n1.className = "rn";
+      n1.textContent = r.nickname || r.name || "邻居";
+      hd.appendChild(n1);
+
+      /* 回应时间（2026-12-15）。有 created_at 才显示，老回应没有就留空 ——
+         不许用「刚发出去」顶上，那是在编一个它没说过的时刻。 */
+      if (r.created_at) {
+        var tw = YL.when(r.created_at);
+        if (tw) {
+          var t1 = document.createElement("span");
+          t1.className = "rtime";
+          t1.textContent = tw;
+          hd.appendChild(t1);
+        }
+      }
+
+      /* 点赞（2026-12-15）。没有 id 的老回应不给这颗键：连按哪条都对不上。
+         点过之后 aria-pressed 记着、键收起来（一人一次，和帖子的「顶一下」同一口径）。 */
+      if (r.id != null) {
+        var lk = document.createElement("button");
+        lk.type = "button";
+        lk.className = "rlike";
+        lk.setAttribute("aria-pressed", r.liked ? "true" : "false");
+        lk.setAttribute("aria-label", "给这条回应点个赞");
+        if (r.liked) lk.disabled = true;
+        lk.innerHTML = '<span class="svgi" data-ic="thumb" aria-hidden="true"></span><span class="rln"></span>';
+        lk.querySelector(".rln").textContent = (r.up_count > 0) ? String(r.up_count) : "赞";
+        hd.appendChild(lk);
+      }
+      w.appendChild(hd);
+
+      var t1 = document.createElement("div");
+      t1.className = "rt";
+      t1.textContent = r.text || "";
+      w.appendChild(t1);
+      box.appendChild(w);
+    }
+    /* 折起来的那几句，给一句「前面还有 N 条」。按钮做成整宽的一行，
+       不做小字链接 —— 老人找不到小字，这一行是这一屏最后能做的一件事。 */
+    if (list.length > REPLY_SHOW) {
+      var mb = document.createElement("button");
+      mb.type = "button";
+      mb.id = "moreReply";
+      mb.className = "morebtn";
+      mb.textContent = repOpen
+        ? "收起来，只看最近 3 条"
+        : "前面还有 " + (list.length - REPLY_SHOW) + " 条，展开看";
+      mb.addEventListener("click", function () {
+        repOpen = !repOpen;
+        showReplies();
+      });
+      box.appendChild(mb);
+    }
+  }
+  showReplies();
+
+  /* 回应点赞（2026-12-15）：委托挂在 #replies 上，不是每条绑一次 ——
+     showReplies 每次重画节点，绑在回应上的监听一重画就全没了（静默失效）。
+     只回最近的 id；数以后端回的为准，没给才自己 +1。 */
+  box.addEventListener("click", async function (e) {
+    var b = e.target.closest ? e.target.closest(".rlike") : null;
+    if (!b || b.disabled) return;
+    var row = b.closest(".reply");
+    var rid = row && row.getAttribute("data-rid");
+    if (!rid) return;
+    b.disabled = true;
+    var r = await YL.req("/api/v2/posts/" + encodeURIComponent(id)
+      + "/replies/" + encodeURIComponent(rid) + "/up", {
+      method: "POST", body: { viewer: YL.session }
+    });
+    if (!r || r.__err) {
+      b.disabled = false;
+      YL.toast(document.querySelector(".phone"),
+               (r && r.__err) || "这会儿没连上，等会儿再点。");
+      return;
+    }
+    for (var i = 0; i < d.replies.length; i++) {
+      if (String(d.replies[i].id) === String(rid)) {
+        d.replies[i].up_count = (r.up_count != null)
+          ? r.up_count : (d.replies[i].up_count || 0) + 1;
+        d.replies[i].liked = true;
+      }
+    }
+    showReplies();
+  });
+
+  /* 是不是我发的 —— 由后端说了算（2026-12-13）。
+
+     原来这里自己拼了三个条件：刚发的 || 本机 id 列表里有 || 昵称等于「我」。
+     三个都能对上别人的帖子，线上就这么出了「刘凤的帖子底下挂着删掉这条」：
+     本机那串 id 一旦混进别人的 id，按钮就长出来了；而昵称「我」更是谁都可能叫。
+     现在只认后端回的 d.mine —— 它是拿本机存的发帖凭据跟库里那条比出来的，
+     比不上就是 false。前端自己拼判据的每一处，都是下一颗雷。 */
+  var mine = isNew || d.mine === true;
+  if (mine) document.getElementById("delrow").hidden = false;
+
+  /* 求助帖：现在的状态 + 能不能标解决（2026-12-13）。
+     三种情况，三句话：
+       · 已解决 —— 谁看都告诉一句，别的邻居不用白跑；
+       · 我发的、还没解决 —— 给按钮；
+       · 别人的、还没解决 —— 只说还在等，不给按钮（他的事得他自己标）。 */
+  if (d.kind === "help") {
+    var hs = document.getElementById("helpstate");
+    hs.hidden = false;
+    if (d.solved) {
+      hs.classList.add("done");
+      document.getElementById("hstext").textContent = "这件事已经解决了 —— 发帖的人自己标的。";
+    } else {
+      document.getElementById("hstext").textContent = "还在等邻居搭把手。";
+      if (mine) document.getElementById("solve").hidden = false;
+    }
+  }
+
+  document.getElementById("solve").addEventListener("click", function () {
+    document.getElementById("sheetSolve").classList.add("on");
+  });
+  document.getElementById("sv2").addEventListener("click", function () {
+    document.getElementById("sheetSolve").classList.remove("on");
+  });
+  document.getElementById("sv1").addEventListener("click", async function () {
+    var b = this;
+    b.disabled = true;
+    b.textContent = "正在标…";
+    var r = await YL.req("/api/v2/posts/" + encodeURIComponent(id) + "/solved", {
+      method: "POST",
+      /* by 留着只为兼容旧后端；真正的门是 owner（2026-12-13）。
+         原来这里传的是 `d.nickname` —— 这条帖子的昵称，等于拿对方的名字
+         证明自己是对方，谁的求助都能被标成「解决了」。 */
+      body: { by: d.nickname || "", owner: MY_OWNER }
+    });
+    b.disabled = false;
+    b.textContent = "解决了";     // b 是弹窗里那颗，恢复它的字（别写成「这件事解决了」）
+    document.getElementById("sheetSolve").classList.remove("on");
+    if (!r || r.__err) {
+      YL.toast(document.querySelector(".phone"),
+               (r && r.__err) || "这会儿没连上，等会儿再标。");
+      return;
+    }
+    d.solved = true;
+    var h = document.getElementById("helpstate");
+    h.classList.add("done");
+    document.getElementById("hstext").textContent = "这件事已经解决了 —— 发帖的人自己标的。";
+    /* 收起来的是正文那颗「这件事解决了」，不是弹窗里这颗 ——
+       写 `b.hidden` 收的是弹窗按钮（弹窗已经关了），正文那颗会一直在，
+       老人点第二遍、后端回 403，他还以为没标上（2026-12-13 当场抓到的）。 */
+    document.getElementById("solve").hidden = true;
+    YL.toast(document.querySelector(".phone"), "标上了，它从「求助」那一段下来了。");
+  });
+
+  document.getElementById("del").addEventListener("click", function () {
+    document.getElementById("sheetDel").classList.add("on");
+  });
+  document.getElementById("d2").addEventListener("click", function () {
+    document.getElementById("sheetDel").classList.remove("on");
+  });
+  document.getElementById("d1").addEventListener("click", async function () {
+    var b = this;
+    b.disabled = true;
+    b.textContent = "正在删…";
+    var r = await YL.req("/api/v2/posts/" + encodeURIComponent(id) +
+                         "?by=" + encodeURIComponent(d.nickname || "我") +
+                         "&owner=" + encodeURIComponent(MY_OWNER),
+                         { method: "DELETE" });
+    if (!r || r.__err) {
+      b.disabled = false;
+      b.textContent = "删掉";
+      document.getElementById("sheetDel").classList.remove("on");
+      YL.toast(document.querySelector(".phone"),
+               (r && r.__err) || "这会儿没连上，过一会儿再删。");
+      return;
+    }
+    location.href = "community.html";
+  });
+
+  /* 回应：只有一个输入口，复用主 AI 的组件。发出去就落库，刷新还在。
+     more:false —— 这一页没有「＋」菜单可开（2026-12-14 用户：
+     「最右侧的加号菜单没有添加功能，直接删掉」）。没有菜单却留着按钮，
+     点下去只有 aria-expanded 翻个身，是最容易让人以为手机坏了的一种假开关。 */
+  /* 说话栏等取到了、输入框真建好了再露出来；取不到那条早退了。
+     先露出空壳的话，老人会看见一条什么都没有的底栏。 */
+  document.getElementById("replybar").hidden = false;
+  YL.ChatInput(document.getElementById("composer"), {
+    placeholder: "说一句",
+    more: false,
+    onSend: async function (t) {
+      var r = await YL.req("/api/v2/posts/" + encodeURIComponent(id) + "/reply", {
+        method: "POST", body: { text: t, nickname: "我" }
+      });
+      if (r && r.__err) { YL.toast(document.querySelector(".phone"), r.__err); return; }
+      /* 刚发的那条用后端回的原文（带 id 和时刻）：这样它一出来就显示「刚刚」、
+         也能被自己或别人点赞。后端没回整条（旧版本）才用本地这条挡住。 */
+      var nr = (r && r.reply && typeof r.reply === "object")
+        ? r.reply
+        : { nickname: "我", text: t, created_at: new Date().toISOString(),
+            up_count: 0, liked: false };
+      d.replies.push(nr);
+      reps = (r && r.reply_count != null) ? r.reply_count : reps + 1;
+      document.getElementById("rc").textContent = reps;
+      document.getElementById("nums").innerHTML = n(view, ups, reps);
+      showReplies();
+      /* 自己那句发出去以后要看得见（2026-12-14）。回应超过三条时只摊最近
+         三条，他新发的在最后一条 —— 但这一屏现在被上面几条撑着，
+         新的一句落在屏幕外面，他照样会以为没发上去。
+         block:"nearest" 只在这一屏内挪，不会把整页跳走。 */
+      var last = box.querySelector(".reply:last-of-type");
+      if (last && last.scrollIntoView) {
+        try { last.scrollIntoView({ block: "nearest" }); } catch (e) {}
+      }
+    }
+  });
+
+  document.getElementById("back").addEventListener("click", function () {
+    if (isNew) { location.href = "community.html"; }
+    else { history.length > 1 ? history.back() : (location.href = "community.html"); }
+  });
+
+  /* 举报（「这一条不对劲」）界面已撤，2026-12-13。
+     用户三条理由：字面吓人、点了跳小智、自己帖子上也有这颗按钮。
+     后端 /api/v2/posts/{id}/flag 与 review_status=pending 的逻辑都留着，
+     举报功能晚点做 —— 恢复时把上面那颗按钮和这里的三个 report 一起加回来。
+     别只加按钮不加 report：那样点下去什么也不发，人却以为报上去了。 */
+})();
+</script>
+</body>
+</html>

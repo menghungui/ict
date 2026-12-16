@@ -1,0 +1,35 @@
+# 银龄智声 · 后端依赖
+#
+# 分两层：
+#   上面几行是后端骨架当前真正用到的
+#   下面几行是正式实现 S1 起要用的，现在没装也能跑
+#
+# 注意：algo/ 只用标准库，不引入任何第三方包。这条不要破坏。
+
+# ---- 骨架已用 ----
+fastapi>=0.115
+uvicorn[standard]>=0.32
+
+# ---- 已接入 ----
+# redis：会话外置到华为云 DCS。不装也能跑——session_store 会退回进程内存，
+#        只是重启丢会话、且只能 --workers 1。
+redis>=5.0
+
+# ---- 已接入（2026-11-21）----
+# pymysql：新版社区数据落华为云 RDS（MySQL）。不装不影响启动——
+#          store.py 会自动退回本地 JSON 文件，只是帖子不进数据库。
+pymysql>=1.1
+# MySQL 8 默认 caching_sha2_password，没有它连不上（报 RuntimeError: cryptog...）
+cryptography>=42.0
+
+# ---- 正式实现（S1 起）----
+# pyjwt>=2.9
+# python-dotenv>=1.0          # 骨架里 maas.load_env() 自带简易 .env 解析，暂不需要
+# esdk-obs-python             # OBS 上传头像/帖子图
+# python-multipart>=0.0.9     # 文件上传表单
+# ---- 华为云官方 SDK（2026-12-10 补齐 ocr）----
+# 注意：sis.py 与 ocr.py 都在函数内部 import，缺包不会启动失败，
+#       只会让 /api/v2/health 里那两项变成 sdk 侧报错。requirements 少一行＝新机器装不全。
+huaweicloudsdkcore>=3.1.0
+huaweicloudsdksis>=3.1.0
+huaweicloudsdkocr>=3.1.0

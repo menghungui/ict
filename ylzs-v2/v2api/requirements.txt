@@ -1,0 +1,11 @@
+# v2 薄后端自己的依赖（2026-11-24）
+#
+# 为什么单独一份、不写进 backend/requirements.txt：
+#   主线后端是队友的，那份文件一个字都不动（`D:\ylzs` 全程只读）。
+#   这里是 v2api 自己新加的东西，跟着 v2api 目录走，部署时单独装一遍。
+#
+# huaweicloudsdkocr：图片认字（老人发截图/化验单 → 文字）。
+#   依赖 huaweicloudsdkcore，那份主线已经在装了。
+#   装不上不会让服务起不来 —— ocr.available() 返回 False，
+#   前端会说「这个版本还认不了图」，绝不假装看懂。
+huaweicloudsdkocr>=3.1.0

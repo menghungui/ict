@@ -1,0 +1,213 @@
+/* 银龄智声 · 办事页公共样式
+   适老化基线：正文不小于 22px，可点区域不小于 64px，对比度不低于 7:1。 */
+
+:root {
+  --bg: #fdf8f2;
+  --card: #ffffff;
+  --ink: #1a1a1a;
+  --ink-soft: #55504a;
+  --line: #e6ded2;
+  --brand: #b8461f;
+  --brand-dark: #94360f;
+  --ok: #1f6f4a;
+  --warn: #a8341a;
+  --tap: 64px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html { font-size: 22px; }
+
+body {
+  margin: 0;
+  padding: 0 0 40px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+  line-height: 1.7;
+  font-size: 1rem;
+}
+
+/* 顶部条 */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  background: var(--brand);
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 9;
+}
+.topbar .back {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.topbar h1 {
+  margin: 0;
+  font-size: 1.22rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+/* 卡片 */
+.card {
+  margin: 20px 16px 0;
+  padding: 22px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.label {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  margin-bottom: 6px;
+}
+
+.value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.value.small { font-size: 1.1rem; font-weight: 600; }
+
+.amount {
+  font-size: 2.3rem;
+  font-weight: 700;
+  color: var(--brand);
+  letter-spacing: 1px;
+}
+.amount .unit { font-size: 1.1rem; margin-right: 4px; }
+
+.hint {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  margin-top: 10px;
+}
+
+.tip {
+  margin: 18px 16px 0;
+  padding: 16px 18px;
+  background: #fff6e8;
+  border: 1px solid #f0d9b0;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  color: #7a5214;
+}
+
+/* 大按钮 */
+.btn {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: 24px;
+  padding: 18px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 1.16rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.btn:active { background: var(--brand-dark); }
+.btn.ghost {
+  background: #fff;
+  color: var(--brand);
+  border: 2px solid var(--brand);
+  margin-top: 14px;
+}
+
+/* 选项组 */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.choices.two { grid-template-columns: repeat(2, 1fr); }
+.choices .choice {
+  min-height: var(--tap);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.choices .choice.on {
+  border-color: var(--brand);
+  background: #fff2ec;
+  color: var(--brand);
+}
+
+/* 列表行 */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  min-height: var(--tap);
+}
+.row:last-child { border-bottom: 0; }
+.row .name { font-size: 1.05rem; font-weight: 600; }
+.row .desc { font-size: 0.86rem; color: var(--ink-soft); }
+.row .pick {
+  flex: 0 0 auto;
+  min-width: 96px;
+  min-height: 52px;
+  border: 2px solid var(--brand);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--brand);
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.row.on { background: #fff2ec; }
+.row.on .pick { background: var(--brand); color: #fff; }
+
+/* 完成态 */
+.done {
+  display: none;
+  text-align: center;
+  padding: 30px 20px;
+}
+.done.show { display: block; }
+.done .mark {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 18px;
+  border-radius: 42px;
+  background: var(--ok);
+  color: #fff;
+  font-size: 2.4rem;
+  line-height: 84px;
+}
+.done .big { font-size: 1.3rem; font-weight: 700; }
+.done .sub { font-size: 0.92rem; color: var(--ink-soft); margin-top: 8px; }
+
+.footer-note {
+  margin: 26px 16px 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #8b8378;
+}

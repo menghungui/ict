@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>这周的报告 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 健康报告 = 一页纸。
+     原来图纸上是柱状图 + 折线 + 表格三块，那是给设计者看的。
+     老人只想知道「我这周行不行」，真正要读这张纸的是复查时的医生，
+     所以形态是：一句结论 + 一张能打印的表 + 两个动作。 */
+
+  .summary { border-left: 6px solid var(--brand); }
+  .summary .big { font-size: var(--fs-lg); font-weight: 800; line-height: 1.5; }
+  .summary .sub { margin-top: 8px; font-size: var(--fs-base); color: var(--ink-2); }
+
+  /* 竖排记录，不用三列表格：字号调到「特大」「超大」时表格会横向超出屏幕，
+     而老人一定会把字调大。一列一条，眼睛只往下走，不用左右扫。 */
+  .tbl-title { font-size: var(--fs-lg); font-weight: 800; padding: 0 0 10px; }
+  .tbl-title .sub2 { display: block; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); margin-top: 2px; }
+  .dayrow { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .dayrow:first-child { border-top: 1px solid var(--line); }
+  .dayhead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+  .dayhead .dnum { font-weight: 800; }
+  .dayhead .wd { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-3); }
+  .reading { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+  .reading .lab { min-width: 2.6em; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+  .reading .val { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .dayrow.high .dnum, .dayrow.high .val, .dayrow.high .note { color: var(--danger); }
+  .dayrow .note { margin-left: auto; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
+  .dash { color: var(--ink-3); font-weight: 600; }
+
+  .legend { font-size: var(--fs-sm); color: var(--ink-2); padding: 10px 2px 0; }
+
+  .acts { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+  .acts a, .acts button {
+    text-align: center; line-height: var(--tap); text-decoration: none;
+  }
+
+  /* 打印：只要那张纸，不要手机框、不要按钮 */
+  @media print {
+    body { background: #fff; padding: 0; }
+    .phone { box-shadow: none; border: none; border-radius: 0; max-width: none; height: auto; min-height: 0; }
+    .noprint { display: none !important; }
+    .page { overflow: visible; padding: 0; }
+    .card { border: none; padding: 0; }
+    html, html[data-fs] { --fs-base: 15px; --fs-sm: 13px; --fs-lg: 19px; }
+    .dayrow { padding: 7px 0; }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar noprint">
+    <a class="iconbtn" href="elf.html?v=__V__" aria-label="返回">返回</a>
+    <h1>这周的报告</h1>
+    <button class="iconbtn" id="printTop" aria-label="打印">🖨</button>
+  </header>
+
+  <main class="page">
+
+    <div class="card summary">
+      <!-- 静态里只写「正在看」，不写具体的次数（2026-12-15）。
+           原来这里写死「这周您记了 12 次血压，有 3 次数偏高，都在早上」——
+           脚本还没跑完的那半拍，没量过的人也会先看见这张假结论，
+           像是后台留了一条别人的报告。现在真结论由脚本按本机记录算出来再填。 -->
+      <div class="big" id="conclusion">正在看这周的记录…</div>
+      <div class="sub" id="conclusionSub"></div>
+    </div>
+
+    <div class="card">
+      <div class="tbl-title">血压 <span class="sub2" id="range"></span></div>
+      <div id="rows"></div>
+      <div class="legend">红色是偏高的那几次。医生看这张纸，比看曲线快。</div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800;font-size:var(--fs-lg);margin-bottom:6px">血糖</div>
+      <div style="font-size:var(--fs-base);color:var(--ink-2)">
+        这周没记。您没跟我说过数，我就不替您写。
+        想起来的时候说一句「今天 6.8」，我就记上。
+      </div>
+    </div>
+
+    <!-- 2026-12-14 用户原话：「健康报告中底部三个按键直接删，无法实现，底部提示词删」。
+         三颗键（打印给医生 / 这张纸怎么给儿子 / 提醒量血压）的问题不在键本身，
+         在它们许诺了做不到的事：发不出去、也不该替老人改提醒。
+         顶部那颗「打印」还在（#printTop），那是浏览器真能干的。
+         一起删的还有底下那段「不是手表测的」——它是替自己解释的小字，
+         老人读报告时不需要先听一段免责声明。 -->
+
+  </main>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  document.documentElement.setAttribute("data-fs", YL_LS.get("ylzs_fs") || "large");
+
+  /* 数据从哪儿来（2026-11-24 重写）。
+
+     原来这里是一个写死的 DATA 数组，注释还写着「数据来源：vitals.py 从老人自述里
+     抽出的读数」—— **vitals.py 根本不存在**。也就是说这张「这周的报告」
+     是画出来的：老人打开看见 7 天血压，一天都没量过也照样看见。
+     底下那行小字还写着「这些数是您自己跟小智说的，不是编的假数」——
+     文案和数据互相打脸，这是最坏的一种。
+
+     现在改成真的：app.js 把老人说过的每句话都存在本机 ylzs_log 里
+     （最多最近 200 条，带时间戳）。这一页就读那个 log，用 pairOf() 抠血压。
+     抠不出来就是没量过 —— 空着，跟下面「血糖」那一块一样说清为什么空。
+
+     宁可空着，不填假数。 */
+
+  var LOG_KEY = "ylzs_log";
+
+  function readLog() {
+    try {
+      var arr = JSON.parse(YL_LS.get(LOG_KEY) || "[]");
+      return Object.prototype.toString.call(arr) === "[object Array]" ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  /* 一对数是不是血压。四条同时成立才认：
+     高压 70–260、低压 40–160、高压比低压大、脉压差 15–120。
+     「78 岁」「3 楼」「200 块钱」「走了 3000 步」都被这四条挡在外面。
+     漏掉一次真读数，比把岁数当血压写进报告强得多。 */
+  function plau(a, b) {
+    return a >= 70 && a <= 260 && b >= 40 && b <= 160 &&
+           a > b && (a - b) >= 15 && (a - b) <= 120;
+  }
+
+  /* 从一句话里抠一对读数。三种说法都认：
+     「145 92」「145/92」「高压 145 低压 92」。 */
+  function pairOf(txt) {
+    if (!txt) return null;
+    var t = String(txt);
+    var m = t.match(/高压\s*(\d{2,3})[^\d]{0,8}?低压\s*(\d{2,3})/);
+    if (m && plau(+m[1], +m[2])) return [+m[1], +m[2]];
+    var re = /(\d{2,3})\s*[\/\u3001\uff0c,\-~至到]{0,2}\s*(\d{2,3})/g, mm;
+    while ((mm = re.exec(t))) {
+      if (plau(+mm[1], +mm[2])) return [+mm[1], +mm[2]];
+    }
+    return null;
+  }
+
+  /* 最近 7 天，按天归拢；同一天按小时分早上 / 晚上两格。 */
+  function build() {
+    var now = new Date();
+    var from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
+    var box = {}, order = [];
+    readLog().forEach(function (o) {
+      if (!o || o.w !== "me" || !o.t || o.t < from) return;
+      var p = pairOf(o.x);
+      if (!p) return;
+      var d = new Date(o.t);
+      var key = (d.getMonth() + 1) + "-" + d.getDate();
+      if (!box[key]) {
+        box[key] = { at: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
+                     m: null, e: null };
+        order.push(key);
+      }
+      if (d.getHours() < 14) { if (!box[key].m) box[key].m = p; }
+      else { if (!box[key].e) box[key].e = p; }
+    });
+    order.sort(function (a, b) { return box[a].at - box[b].at; });
+    var WD = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    return order.map(function (k) {
+      var x = box[k];
+      return { d: String(x.at.getDate()), w: WD[x.at.getDay()],
+               m: x.m, e: x.e, note: "" };
+    });
+  }
+
+  var DATA = build();
+
+  function isHigh(v) { return v && (v[0] >= 140 || v[1] >= 90); }
+  function fmt(v) {
+    if (!v) return '<span class="dash">没量</span>';
+    return v[0] + " / " + v[1];
+  }
+
+  var tb = document.getElementById("rows");
+  var highCount = 0, morningHigh = 0;
+
+  /* 一条都没有的时候，不摆空表。
+     空表最伤人 —— 老人看见「早上 没量 / 晚上 没量」七行，会以为自己漏了什么。 */
+  if (!DATA.length) {
+    var em = document.createElement("div");
+    em.style.cssText = "font-size:var(--fs-base);color:var(--ink-2);line-height:1.7";
+    em.textContent = "这周还没量过。量一次说一句，我就记在这儿。";
+    tb.appendChild(em);
+    document.getElementById("range").textContent = "最近 7 天";
+    document.getElementById("conclusion").textContent = "这周还没记过血压。";
+    /* 副标题也得跟着改。原来这行写死在 HTML 里是「早上那几次高……」
+       —— 一次都没量，还说他早上高，那是凭空捏的。 */
+    document.querySelector(".summary .sub").textContent =
+      "量完了把数说给我，两句就行：「血压 145 92」。攒上几天，这张纸就能给医生看了。";
+  }
+
+  DATA.forEach(function (r) {
+    var hi = isHigh(r.m) || isHigh(r.e);
+    if (isHigh(r.m)) { highCount++; morningHigh++; }
+    else if (isHigh(r.e)) highCount++;
+
+    var row = document.createElement("div");
+    row.className = "dayrow" + (hi ? " high" : "");
+
+    var head = document.createElement("div"); head.className = "dayhead";
+    var dn = document.createElement("span"); dn.className = "dnum"; dn.textContent = r.d + " 日";
+    head.appendChild(dn);
+    if (r.w) { var wd = document.createElement("span"); wd.className = "wd"; wd.textContent = r.w; head.appendChild(wd); }
+    row.appendChild(head);
+
+    [["早上", r.m], ["晚上", r.e]].forEach(function (p) {
+      var line = document.createElement("div"); line.className = "reading";
+      var lab = document.createElement("span"); lab.className = "lab"; lab.textContent = p[0];
+      var val = document.createElement("span"); val.className = "val"; val.innerHTML = fmt(p[1]);
+      line.appendChild(lab); line.appendChild(val); row.appendChild(line);
+    });
+
+    /* 备注跟着日期走，不跟在读数后面——否则「早上高了一点」会被读成对晚上的评价 */
+    if (r.note) {
+      var nt = document.createElement("span"); nt.className = "note"; nt.textContent = r.note;
+      head.appendChild(nt);
+    }
+    tb.appendChild(row);
+  });
+
+  /* 结论句按数据算出来，不写死——数据一变，话跟着变，不会出现「表说我高、结论说都好」 */
+  var total = DATA.reduce(function (n, r) { return n + (r.m ? 1 : 0) + (r.e ? 1 : 0); }, 0);
+  if (total) {
+    var c = "这周您记了 " + total + " 次血压，";
+    if (!highCount) {
+      c += "没有一次偏高。";
+    } else {
+      c += "有 " + highCount + " 次数偏高";
+      c += morningHigh === highCount ? "，都在早上。"
+         : (morningHigh ? "，其中 " + morningHigh + " 次在早上。" : "。");
+    }
+    document.getElementById("conclusion").textContent = c;
+
+    // 日期范围跟着真实数据走，不写死「11 月 10 日 到 11 月 16 日」
+    var f = DATA[0], l = DATA[DATA.length - 1];
+    document.getElementById("range").textContent =
+      DATA.length === 1 ? (f.d + " 日这一次") : (f.d + " 日 到 " + l.d + " 日");
+
+    // 副标题只在真有「早上偏高」这个规律时才给建议 —— 没这个规律还劝，
+    // 就是拿一句套话说事。
+    if (morningHigh && morningHigh === highCount) {
+      document.querySelector(".summary .sub").textContent =
+        "早上那几次高，多半是刚起床量的。明天开始，起床先坐半分钟再量，量完把数说给我。";
+    } else if (!highCount) {
+      document.querySelector(".summary .sub").textContent =
+        "都在正常范围里。接着记，攒够一周给医生看一眼更稳当。";
+    } else {
+      document.querySelector(".summary .sub").textContent =
+        "偏高的那几次，量之前是不是刚爬了楼、刚生过气？下回坐着歇五分钟再量一遍。";
+    }
+  }
+
+  /* 顶部那颗打印是这页唯一剩下的按钮（2026-12-14）。
+     底下三颗删掉时，三处 addEventListener 必须一起删：
+     留一句 getElementById("print") 拿到 null，这一行就抛错，
+     它后面所有代码（包括顶部打印那条绑定）全都不执行 ——
+     页面看着正常，按钮点着没反应。同族的坑项目里踩过两次。 */
+  document.getElementById("printTop").addEventListener("click", function () { window.print(); });
+})();
+</script>
+</body>
+</html>

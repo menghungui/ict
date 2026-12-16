@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小智设置 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<script>
+  try { var _fs = localStorage.getItem("ylzs_fs"); if (_fs) document.documentElement.setAttribute("data-fs", _fs); } catch (e) {}
+</script>
+<style>
+  .page { padding: 14px 14px 30px; display: flex; flex-direction: column; gap: 14px; }
+  .blk { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 14px; }
+  .blk > h2 { margin: 0 0 4px; font-size: var(--fs-lg); font-weight: 800; }
+  .blk > p.tip { margin: 0 0 14px; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.5; }
+  .rowset { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .rowset .lb { flex: 0 0 72px; font-weight: 700; }
+  .seg { display: flex; gap: 8px; flex: 1 1 auto; flex-wrap: wrap; }
+  .seg button {
+    /* 两两一行。原来 flex:1 1 0 会让「粤语」独占一行还被拉满宽，
+       看着像两个不一样的控件。 */
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    min-height: var(--tap);
+    border-radius: 12px;
+    border: 2px solid var(--line-2);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  /* 字号五档要一眼看全，换成五列等分 */
+  .seg[data-key="fs"] { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .seg[data-key="fs"] button { padding: 0 2px; font-size: calc(var(--fs-sm) - 1px); }
+  /* 快慢三档同理：默认两列会把「快一点」挤到第二行独占一整行，
+     三个档位一上一下读起来像两组东西（2026-12-04 截图当场看到）。
+     三档必须并排 —— 快慢是**一根轴**，拆成两行就看不出是一根轴了。 */
+  .seg[data-key="speed"] { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  /* 选中态不再是一整块橘色 ────────────────────────────────
+     音色 / 方言 / 播报三组各有默认值，如果都用橘色实底，
+     一屏就是三个橘块竖着排 —— 这一页比任何一页都花。
+     改成：选中的那格「陷下去 + 墨边加粗 + 左边一道橘」，颜色只占 5px。
+     眼睛靠「陷」和「粗」找选中，不靠「亮」。 */
+  .seg button[aria-pressed="true"] {
+    background: var(--bg-2);
+    border-color: var(--line);
+    color: var(--ink);
+    font-weight: 900;
+    box-shadow: inset 5px 0 0 var(--brand), inset 0 3px 0 rgba(41, 34, 24, .10);
+  }
+  .seg button:active { background: var(--brand-soft); }
+
+  /* 背景库：六张小样，4:3 卡片，选中的右下角打勾 */
+  .bgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .bgs button {
+    position: relative;
+    height: 84px;
+    border: 3px solid var(--line-2);
+    border-radius: 14px;
+    cursor: pointer;
+    background-size: cover;
+    background-position: center;
+  }  .bgs button[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  .bgs button[aria-pressed="true"]::after {
+    content: "✓";
+    position: absolute; right: 4px; bottom: 2px;
+    color: #fff; font-size: 18px; font-weight: 900;
+    text-shadow: 0 1px 4px rgba(0,0,0,.55);
+  }
+  .bgs .b1 { background: #f4f1ea; }
+  .bgs .b2 { background: linear-gradient(160deg, #eef3e8, #dbe7d4); }
+  .bgs .b3 { background: linear-gradient(160deg, #fdf0e3, #f4dcc4); }
+  .bgs .b4 { background: linear-gradient(160deg, #eef2f8, #dae3f1); }
+  .bgs .b5 { background: linear-gradient(160deg, #f8f1e6, #e8dbc4); }
+  .bgs .b6 { background: linear-gradient(160deg, #f6f1f7, #e3d8e7); }
+
+  /* 背景预览：选完当场就能看见，不用切回小智页才知道换了没换。
+     这一步是为了消灭「点了没反应」的错觉 —— 背景本来就要回到聊天页才看得见，
+     中间那段没有反馈的空档，会被当成失败。 */
+  .bgprev {
+    margin: 0 0 12px;
+    height: 120px;
+    border-radius: 14px;
+    border: 2px solid var(--line-2);
+    background-color: var(--bg);
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: flex-end;
+    padding: 10px;
+    overflow: hidden;
+  }
+  .bgprev .bub {
+    max-width: 78%;
+    padding: 8px 12px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    font-size: var(--fs-sm);
+    line-height: 1.45;
+  }
+
+  .filerow { display: flex; gap: 10px; margin-top: 12px; }
+  .filerow .btn { flex: 1 1 0; min-height: var(--tap); }
+
+  /* 字号演示：一字排开，让老人直接看效果再点 */
+  .fsdemo { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--bg); }
+  .fsdemo .big { font-size: var(--fs-lg); font-weight: 700; }
+  .fsdemo .small { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 4px; }
+
+  /* 聊天记录搜索 */
+  .searchbar { display: flex; gap: 10px; }
+  .searchbar input {
+    flex: 1 1 auto; min-width: 0;
+    min-height: var(--tap);
+    padding: 0 16px;
+    border: 2px solid var(--line-2);
+    border-radius: 14px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: var(--fs-base);
+  }
+  .searchbar input:focus { outline: 3px solid var(--brand); outline-offset: 1px; }
+  .hits { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .hit { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+
+  /* 「它记得我什么」的样式随面板一起删了（2026-12-13）。
+     .mems/.mem/.mk/.mv/.mx 五条全删，不留「以后可能用得上」——
+     留着就是下一次改版时被误当成现役样式的地方。 */
+  .hit .who { font-size: var(--fs-sm); color: var(--ink-2); }
+  .hit .tx { margin-top: 2px; word-break: break-word; }
+  .hit mark { background: #ffe9a8; color: inherit; }
+  .empty { color: var(--ink-2); font-size: var(--fs-sm); padding: 6px 2px; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>小智设置</h1>
+    <button class="iconbtn ghost" tabindex="-1" aria-hidden="true">…</button>
+  </header>
+
+  <main class="page">
+
+    <!-- ① 声音：只剩「怎么听、怎么念」
+         2026-12-13 用户原话：「小智的音色是改不了的吧，改不了就删掉这一块面板」。
+         确实改不了 —— v2api/sis.py 的 synth(text, voice=…) 里那一行注释写着
+         「当前不生效，一律用服务端默认音色」。留着女声/男声两个按钮，
+         老人点「男声」听到的还是同一个嗓子，他会以为是自己耳朵出了毛病。
+         「听一句」跟着一起删：它原本的用处是当场试那个嗓子；
+         嗓子不换，它就只剩「再念一遍」，而快慢改完本来就会自动念一句。
+         方言/播报/快慢三项**都真生效**，所以留着（各自落在哪见下面注释）。 -->
+    <section class="blk">
+      <h2>它怎么听、怎么念</h2>
+      <p class="tip">方言管它怎么听您说话，播报和快慢管它怎么念。点一下当场就变。</p>
+      <div class="rowset">
+        <span class="lb">方言</span>
+        <div class="seg" data-key="dialect">
+          <button data-v="auto">自动</button>
+          <button data-v="mandarin">普通话</button>
+          <button data-v="sichuan">四川话</button>
+          <button data-v="cantonese">粤语</button>
+          <button data-v="shanghai">上海话</button>
+        </div>
+      </div>
+      <div class="rowset">
+        <span class="lb">播报</span>
+        <div class="seg" data-key="speak">
+          <button data-v="on">自动念</button>
+          <button data-v="off">不念</button>
+        </div>
+      </div>
+      <div class="rowset">
+        <span class="lb">快慢</span>
+        <div class="seg" data-key="speed">
+          <button data-v="slow">慢一点</button>
+          <button data-v="mid">正好</button>
+          <button data-v="fast">快一点</button>
+        </div>
+      </div>
+      <p class="tip" style="margin:12px 0 0">
+        方言留在「自动」就不用管了：先按普通话听，听不出来再换四川话、粤语、上海话挨个试，
+        谁的准用谁的。挑一个就固定用它。
+        实话实说：念出来只有普通话腔，方言只能听懂、念不了。
+        家乡土话（像河南话、山东话）没有专门的模型，只能靠普通话那头硬听；
+        要是它老是听岔，别跟它较劲，按键打字一样能办事。
+      </p>
+    </section>
+
+    <!-- ② 对话背景 -->
+    <section class="blk">
+      <h2>对话背景</h2>
+      <p class="tip">六个现成的，或者从手机相册里挑一张。选完上面这块当场就变。</p>
+      <div class="bgprev" id="bgprev">
+        <div class="bub">这是小智说话的样子</div>
+      </div>
+      <div class="bgs" id="bgs">
+        <button class="b1" data-v="p1" aria-label="米白"></button>
+        <button class="b2" data-v="p2" aria-label="浅草绿"></button>
+        <button class="b3" data-v="p3" aria-label="暖橘"></button>
+        <button class="b4" data-v="p4" aria-label="淡雾蓝"></button>
+        <button class="b5" data-v="p5" aria-label="米木"></button>
+        <button class="b6" data-v="p6" aria-label="淡藕"></button>
+      </div>
+      <div class="filerow">
+        <button class="btn" id="pickbg" type="button">从手机里选一张</button>
+        <button class="btn" id="clearbg" type="button">用回现成的</button>
+      </div>
+      <input type="file" id="bgfile" accept="image/*" hidden>
+      <p class="tip" id="bgstate" style="margin:12px 0 0"></p>
+    </section>
+
+    <!-- ③ 字号 -->
+    <section class="blk">
+      <h2>字号</h2>
+      <p class="tip">改完全部的页面都跟着变：社区帖子、按钮、对话，一个都不落。</p>
+      <div class="seg" data-key="fs" style="flex-wrap:wrap">
+        <button data-v="s">小</button>
+        <button data-v="m">标准</button>
+        <button data-v="l">大</button>
+        <button data-v="xl">特大</button>
+        <button data-v="xxl">超大</button>
+      </div>
+      <div class="fsdemo">
+        <div class="big">小智，我今天有点头晕</div>
+        <div class="small">这是小一号的字，用来放时间和说明</div>
+      </div>
+    </section>
+
+    <!-- ④ 小包（2026-11-24 搬过来的）
+         用户实测：「这个拉入与取消的功能应放在小智的设置页面」。
+         原来这个开关在小智页顶部和小包页屋子下面各挂一条横幅，
+         聊天时白白占两行高度，而且同一条设置有两个地方能改。
+         现在只剩这一处。入口是标题栏那个「小智 ▾」。 -->
+    <section class="blk" id="elfblk" hidden>
+      <h2>小包（AI 宠物）</h2>
+      <p class="tip" id="elftip">在小智那屋的时候，您跟小智说话它听得见，偶尔补一句。</p>
+      <div class="seg" data-key="inchat">
+        <button data-v="on">一起说话</button>
+        <button data-v="off">让它回屋</button>
+      </div>
+      <p class="tip" id="elfstate" style="margin:12px 0 0"></p>
+    </section>
+
+    <!-- ⑤ 聊天记录
+         2026-12-13 用户原话：「『它记得我说什么』这一行没用，都没做功能，直接删」。
+         先把事实核清楚再动手：接口是**真在**的（线上 GET /api/v2/me/memory
+         返 ok:true、n:0），写入也是真的（healthlog.absorb 往 ctx.hl.items 里追加），
+         页面空是因为演示会话里还没人说过「我有高血压」这种话。
+         但用户看到的就是一块永远空着的面板 —— 那是他的判断依据，按他说的删。
+         后端两个接口原样留着（不占位置，也不生成数据），
+         哪天要恢复，把这段 HTML 与下面那段 JS 加回来就行。 -->
+    <section class="blk">
+      <h2>找聊天记录</h2>
+      <p class="tip">打一个字或一个词，比如「头晕」「挂号」，翻出说过这话的那几句。</p>
+      <div class="searchbar">
+        <input id="q" type="search" placeholder="比如：头晕" aria-label="搜索聊天记录">
+        <button class="btn" id="qbtn" type="button">找</button>
+      </div>
+      <div class="hits" id="hits"></div>
+      <p class="tip" id="hint" style="margin:10px 0 0">只存在这台手机上，最多留最近 200 句。</p>
+    </section>
+
+  </main>
+
+</div>
+
+<script src="assets/app.js?v=__V__"></script>
+<script src="assets/elf.js?v=__V__"></script>
+<script>
+(function () {
+  var LS = window.YL_LS;
+  var DEFAULT = { fs: "l", dialect: "auto", speak: "on", speed: "mid" };
+  var KEY = { fs: "ylzs_fs", dialect: "ylzs_dialect", speak: "ylzs_speak",
+              speed: "ylzs_speed" };
+  var SAY = {
+    fs: "改好了，所有页面都跟着变",
+    dialect: "记下了",
+    speak: "记下了",
+    speed: "您听听，就这个快慢"
+  };
+
+  /* 老存储里写的是 large，新五档用 l。读的时候统一换算一次，
+     否则老用户进设置页会看到五个按钮全没选中。 */
+  function normFs(v) { return (!v || v === "large") ? "l" : v; }
+
+  function read(k) {
+    var v = LS.get(KEY[k]);
+    if (k === "fs") return normFs(v);
+    return v || DEFAULT[k];
+  }
+
+  function paintAll() {
+    [].forEach.call(document.querySelectorAll(".seg[data-key]"), function (box) {
+      var k = box.dataset.key;
+      var cur = read(k);
+      [].forEach.call(box.children, function (b) {
+        b.setAttribute("aria-pressed", String(b.dataset.v === cur));
+      });
+    });
+    // 背景：自传图优先
+    var img = LS.get("ylzs_bg_img");
+    var cur = LS.get("ylzs_bg") || "p1";
+    [].forEach.call(document.getElementById("bgs").children, function (b) {
+      b.setAttribute("aria-pressed", String(!img && b.dataset.v === cur));
+    });
+    // 预览：自传图就用那张图，现成背景就把小样上的渐变搬过来
+    var prev = document.getElementById("bgprev");
+    if (prev) {
+      if (img) {
+        prev.style.backgroundImage = 'url("' + img + '")';
+      } else {
+        var sw = document.querySelector('#bgs button[data-v="' + cur + '"]');
+        var bg = "";
+        try { bg = sw ? getComputedStyle(sw).backgroundImage : ""; } catch (e) { bg = ""; }
+        prev.style.backgroundImage = (bg && bg !== "none") ? bg : "";
+      }
+    }
+    document.getElementById("bgstate").textContent = img
+      ? "现在用的是您自己选的那张图。"
+      : "现在用的是现成背景。";
+  }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".seg[data-key] button");
+    if (b) {
+      var box = b.parentElement, k = box.dataset.key, v = b.dataset.v;
+      [].forEach.call(box.children, function (x) { x.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true");
+      LS.set(KEY[k], v);
+      if (k === "fs") document.documentElement.setAttribute("data-fs", v);
+      if (k === "speak" && v === "off" && window.YL && window.YL.speakStop) window.YL.speakStop();
+      /* 快慢这一档必须当场让人听见。存下来再让他自己去找「听一句」，
+         等于让老人多走一步去验证一个我们自己的设置 ——
+         而且他听完还会忘刚选的是哪一档，又得回头看。 */
+      if (k === "speed" && window.YL && window.YL.speak) {
+        YL.speak("我是小智。这个快慢，您听着合适吗？");
+      }
+      YL.toast(document.querySelector(".phone"), SAY[k] || "记下了");
+      return;
+    }
+
+    var bg = e.target.closest("#bgs button");
+    if (bg) {
+      try { localStorage.removeItem("ylzs_bg_img"); } catch (err) {}
+      LS.set("ylzs_bg", bg.dataset.v);
+      paintAll();
+      YL.toast(document.querySelector(".phone"), "换好了，按返回就能看见");
+    }
+  });
+
+  /* 「听一句」的处理器一起删掉（2026-12-13）。
+     只删 HTML 不删这一段，进来就抛 null 错，后面所有设置项全部绑不上 ——
+     页面看着正常、点了全没反应，这正是我们以前踩过的那种静默失效。
+     按钮没了，它的用处也没了：试嗓子这件事跟着「音色」一起走了。 */
+
+  /* 自传背景：先压到宽 900、jpeg 0.7 再存。
+     手机相册里一张原图 3～5MB，直接塞 localStorage 会超配额，
+     超了是静默失败——老人只会看到「点了没反应」。
+     900 宽够填满最高一档手机屏，再大只是让每次读出来更慢。 */
+  document.getElementById("pickbg").addEventListener("click", function () {
+    var f = document.getElementById("bgfile");
+    f.value = ""; f.click();
+  });
+  document.getElementById("bgfile").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var w = Math.min(900, img.width);
+      var h = Math.round(img.height * w / img.width);
+      var cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      var data = "";
+      try { data = cv.toDataURL("image/jpeg", 0.7); } catch (err) { data = ""; }
+      URL.revokeObjectURL(url);
+      if (!data) { YL.toast(document.querySelector(".phone"), "这张图读不出来，换一张"); return; }
+      try {
+        LS.set("ylzs_bg_img", data);
+      } catch (err) {
+        YL.toast(document.querySelector(".phone"), "手机存不下了，请换一张小一点的图");
+        return;
+      }
+      paintAll();
+      YL.toast(document.querySelector(".phone"), "换好了，按返回就能看见");
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      YL.toast(document.querySelector(".phone"), "这张图打不开，换一张");
+    };
+    img.src = url;
+  });
+  document.getElementById("clearbg").addEventListener("click", function () {
+    try { localStorage.removeItem("ylzs_bg_img"); } catch (e) {}
+    LS.set("ylzs_bg", "p1");
+    paintAll();
+    YL.toast(document.querySelector(".phone"), "用回米白背景了");
+  });
+
+  /* 找聊天记录 */
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function fmt(ts) {
+    var d = new Date(ts), n = new Date();
+    var hm = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+    if (d.toDateString() === n.toDateString()) return "今天 " + hm;
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
+  }
+  function search() {
+    var q = document.getElementById("q").value.trim();
+    var box = document.getElementById("hits");
+    box.innerHTML = "";
+    if (!q) { document.getElementById("hint").textContent = "先打一个字，比如「晕」。"; return; }
+    var arr = [];
+    try { arr = JSON.parse(LS.get("ylzs_log") || "[]") || []; } catch (e) { arr = []; }
+    var hit = arr.filter(function (it) { return it && it.x && String(it.x).indexOf(q) >= 0; });
+    if (!hit.length) {
+      document.getElementById("hint").textContent = "没找到「" + q + "」。换个词试试，或者这条还没说过。";
+      return;
+    }
+    document.getElementById("hint").textContent = "找到 " + hit.length + " 句。";
+    hit.slice(-20).reverse().forEach(function (it) {
+      var d = document.createElement("div");
+      d.className = "hit";
+      d.innerHTML = '<div class="who">' + (it.w === "me" ? "我" : "小智") + " · " + fmt(it.t || Date.now()) + "</div>" +
+                    '<div class="tx">' + esc(String(it.x)).split(esc(q)).join("<mark>" + esc(q) + "</mark>") + "</div>";
+      box.appendChild(d);
+    });
+  }
+  document.getElementById("qbtn").addEventListener("click", search);
+  document.getElementById("q").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); search(); }
+  });
+
+  document.getElementById("back").addEventListener("click", function () {
+    if (history.length > 1) history.back();
+    else location.href = "chat.html" + (window.YL_V ? "?v=" + window.YL_V : "");
+  });
+
+  /* ── 小包：一起说话 / 让它回屋（2026-11-24 从聊天页搬来）────────
+     这块不读 LS 里自己那套键，读写都走 elf.js 的 read()/write() ——
+     小包那屋、插话判断、这里，三处必须是同一个字段（inChat），
+     各记一套的结果是「设置里说在一起，聊天里它不吭声」。 */
+  (function () {
+    var E = window.YL && window.YL.elf;
+    var blk = document.getElementById("elfblk");
+    if (!E || !blk) return;
+    var seg = blk.querySelector('.seg[data-key="inchat"]');
+    var state = document.getElementById("elfstate");
+
+    function paint() {
+      if (!E.adopted()) {
+        /* 没领养就把按钮收起来，只留一句话指路 ——
+           给一个「一起说话」但点了没反应，比没有这块更糟。 */
+        blk.hidden = false;
+        seg.hidden = true;
+        document.getElementById("elftip").textContent = "您还没领养小包。";
+        state.textContent = "想领一只：小智那页点输入框右边的＋，最下面一行点「小精灵」。";
+        return;
+      }
+      blk.hidden = false;
+      seg.hidden = false;
+      var on = !!E.read().inChat;
+      [].forEach.call(seg.children, function (b) {
+        b.setAttribute("aria-pressed", String((b.dataset.v === "on") === on));
+      });
+      state.textContent = on
+        ? "现在它跟着您。在聊天里它偶尔补一句，不想听就点上面「让它回屋」。"
+        : "现在它在自己屋里。想让它回来听您说话，点上面「一起说话」。";
+    }
+
+    seg.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      var on = b.dataset.v === "on";
+      E.write({ inChat: on, lastHi: E.today() });
+      /* 写这个标记：回到小智那页，小包会当场说一句「我也在这儿」。
+         不写的话老人改完回聊天页，一点变化都没有，会以为没生效。 */
+      try { localStorage.setItem("ylzs_elf_told", on ? "in" : "out"); } catch (err) {}
+      paint();
+      YL.toast(document.querySelector(".phone"), on ? "小包跟着您了" : "小包回屋了");
+    });
+
+    paint();
+  })();
+
+  /* 「它记得我什么」那一段脚本跟着 HTML 一起删了（2026-12-13）。
+     不删的话 `getElementById("mems")` 拿到 null，靠 if (!box) return 才没炸 ——
+     侥幸没炸更糟：它每天都在发一个请求，而屏幕上永远没有它的位置。 */
+
+  paintAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我提的意见 · 银龄智声</title>
+<link rel="stylesheet" href="assets/app.css?v=__V__">
+<style>
+  /* 「我提的意见」原来只是「我的」页里一个弹层：说一句、收个提示、弹层关了，
+     老人再想看自己说过什么，没地方看。这一页补的就是「说过的话在哪儿」。
+
+     设计上只有两件事：上面随时能说，下面能看见自己说过的每一条。
+     状态只写「记下了」——不是「已受理」「处理中」。
+     我们没有工单系统，写后者就是编；写前者是我们真的做到了的事。 */
+
+  .intro { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.7; }
+  .intro b { color: var(--ink); }
+
+  .saycard { margin-top: 4px; }
+
+  .fbitem { padding: 16px 2px; border-bottom: 1px solid var(--line); }
+  .fbitem:last-child { border-bottom: none; }
+  .fbtext {
+    font-size: var(--fs-base); font-weight: 600; line-height: 1.65;
+    /* 老人可能一口气说很长，长句要能自己折行，不能撑破卡片 */
+    word-break: break-word;
+  }
+  .fbmeta {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 8px; font-size: var(--fs-sm); color: var(--ink-3);
+  }
+  /* 状态：一个小圆点 + 两个字。跟「我的帖子」用同一套记号，
+     不用彩色胶囊——一页里三四个色块，老人会以为在报警。 */
+  .state {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: var(--fs-sm); font-weight: 800; color: var(--ink-2);
+  }
+  .state::before {
+    content: ""; flex: 0 0 auto; width: 9px; height: 9px;
+    border-radius: 50%; background: var(--ok);
+  }
+  .empty { color: var(--ink-2); line-height: 1.7; padding: 6px 2px; }
+  .foot { margin: 14px 2px 0; font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header class="topbar">
+    <button class="iconbtn" id="back" aria-label="返回">返回</button>
+    <h1>我提的意见</h1>
+    <button class="iconbtn ghost" tabindex="-1" aria-hidden="true">…</button>
+  </header>
+
+  <main class="page">
+
+    <div class="card">
+      <div class="intro">
+        哪儿不好用、想加点什么，<b>说一句就行</b>。<br>
+        您说过的，都在下面留着，一条不会少。
+      </div>
+      <div class="saycard" id="composer"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" style="margin:0 0 4px">我说过的</div>
+      <div id="list"></div>
+    </div>
+
+    <div class="foot">
+      这里只记您说的话，不记别的。
+    </div>
+
+  </main>
+
+  <nav class="tabbar">
+    <a href="community.html?v=__V__"><span class="k">🏘</span>社区</a>
+    <a href="chat.html?v=__V__"><span class="k">💬</span>小智</a>
+    <a href="me.html?v=__V__" aria-current="page"><span class="k">👤</span>我的</a>
+  </nav>
+
+</div>
+<script src="assets/app.js?v=__V__"></script>
+<script>
+(function () {
+  var box = document.getElementById("list");
+
+  /* 后端两套实现返回的字段名不一样：
+     store.py（JSON 兜底）给 at，db.py（RDS）给 created_at。
+     两个都认，别为了好看去改后端——那是给别人埋坑。 */
+  function when(it) {
+    var s = it.at || it.created_at || "";
+    if (!s) return "";
+    var t = new Date(s);
+    if (isNaN(t.getTime())) return "";
+    var now = new Date();
+    var hh = ("0" + t.getHours()).slice(-2);
+    var mm = ("0" + t.getMinutes()).slice(-2);
+    if (t.toDateString() === now.toDateString()) return "今天 " + hh + ":" + mm;
+    var y = new Date(now.getTime() - 86400000);
+    if (t.toDateString() === y.toDateString()) return "昨天 " + hh + ":" + mm;
+    return (t.getMonth() + 1) + " 月 " + t.getDate() + " 日";
+  }
+
+  function item(it) {
+    var w = document.createElement("div");
+    w.className = "fbitem";
+
+    var tx = document.createElement("div");
+    tx.className = "fbtext";
+    tx.textContent = it.text || "";
+    w.appendChild(tx);
+
+    var meta = document.createElement("div");
+    meta.className = "fbmeta";
+    var st = document.createElement("span");
+    st.className = "state";
+    st.textContent = "记下了";
+    meta.appendChild(st);
+    var t = when(it);
+    if (t) {
+      var dot = document.createElement("span");
+      dot.textContent = "·";
+      meta.appendChild(dot);
+      var sp = document.createElement("span");
+      sp.textContent = t;
+      meta.appendChild(sp);
+    }
+    w.appendChild(meta);
+    return w;
+  }
+
+  function paint(items) {
+    box.innerHTML = "";
+    if (!items || !items.length) {
+      box.innerHTML = '<div class="empty">您还没提过。上面说一句，就记在这儿了。</div>';
+      return;
+    }
+    items.forEach(function (it) { box.appendChild(item(it)); });
+  }
+
+  async function load() {
+    var d = await YL.req("/api/v2/feedback");
+    /* 连不上就说连不上。不能拿空列表冒充「您还没提过」——
+       他明明提过，却看见「您还没提过」，会以为自己的话丢了。 */
+    if (!d || d.__err) {
+      box.innerHTML = '<div class="empty">这会儿没连上，看不见以前提过的。' +
+                      '您说一句，等连上了我再给您找出来。</div>';
+      return;
+    }
+    paint(d.items || []);
+  }
+
+  YL.ChatInput(document.getElementById("composer"), {
+    placeholder: "说一句",
+    /* 同投诉页：没有「＋」菜单可开，就不建这颗键（2026-12-14）。 */
+    more: false,
+    onSend: async function (t) {
+      var r = await YL.req("/api/v2/feedback", { method: "POST", body: { text: t } });
+      if (r && r.__err) {
+        YL.toast(document.querySelector(".phone"), r.__err);
+        return;
+      }
+      /* 发成功就当场出现在列表最上面，不用刷新——
+         老人要的是「我说的话真的有地方去了」，这一步就是给他的回执。 */
+      var old = box.querySelector(".empty");
+      if (old) old.remove();
+      box.insertBefore(item({ text: t, at: new Date().toISOString() }), box.firstChild);
+      YL.toast(document.querySelector(".phone"), "记下了");
+    }
+  });
+
+  document.getElementById("back").addEventListener("click", function () {
+    history.length > 1 ? history.back() : (location.href = "me.html");
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

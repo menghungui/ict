@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>银龄智声 · 社区</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #E8E4DA;
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+    color: #1F1B16;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .app {
+    width: 100%;
+    max-width: 440px;
+    background: #F7F5F0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  header {
+    padding: 18px 20px 8px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  header .title { font-size: 26px; font-weight: 600; letter-spacing: 1px; }
+  header .loc { font-size: 16px; color: #6B655C; }
+  nav.tabs {
+    display: flex;
+    gap: 10px;
+    padding: 6px 20px 14px;
+  }
+  nav.tabs button {
+    flex: 1;
+    font-family: inherit;
+    font-size: 19px;
+    padding: 12px 0;
+    border-radius: 999px;
+    border: 1px solid #CFC8BA;
+    background: #FFFFFF;
+    color: #4A443C;
+    cursor: pointer;
+  }
+  nav.tabs button.on {
+    background: #1A5FA8;
+    border-color: #1A5FA8;
+    color: #FFFFFF;
+    font-weight: 600;
+  }
+  .notice {
+    margin: 0 20px 12px;
+    padding: 12px 16px;
+    background: #FFF4DC;
+    border: 1px solid #E8C97A;
+    border-radius: 12px;
+    font-size: 17px;
+    line-height: 1.5;
+    color: #7A5310;
+    display: none;
+  }
+  .notice.show { display: block; }
+  main { flex: 1; padding: 0 0 10px; }
+  .card {
+    background: #FFFFFF;
+    border-radius: 16px;
+    margin: 0 20px 12px;
+    padding: 16px 18px;
+    border: 1px solid #E3DED3;
+  }
+  .card .who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #DDE9F5;
+    color: #1A5FA8;
+    font-size: 19px;
+    display: flex; align-items: center; justify-content: center;
+    flex: none;
+  }
+  .card.help .avatar { background: #FBE3D6; color: #A64B14; }
+  .card.notice .avatar { background: #E4EFDC; color: #3D6B1E; }
+  .who .name { font-size: 19px; font-weight: 600; }
+  .who .where { font-size: 15px; color: #7A736A; }
+  .card .text {
+    font-size: 21px;
+    line-height: 1.65;
+    word-break: break-word;
+  }
+  .card .acts {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .card .acts button {
+    font-family: inherit;
+    font-size: 18px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    border: 1px solid #CFC8BA;
+    background: #FFFFFF;
+    color: #1A5FA8;
+    cursor: pointer;
+  }
+  .card.help .acts button.primary {
+    background: #A64B14;
+    border-color: #A64B14;
+    color: #FFFFFF;
+  }
+  .card .acts button.done {
+    color: #4E7A28;
+    border-color: #A9C98A;
+    background: #F1F7E9;
+  }
+  .score {
+    display: none;
+    margin-top: 10px;
+    font-size: 14px;
+    color: #8A8378;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  body.debug .score { display: block; }
+  .end {
+    text-align: center;
+    font-size: 16px;
+    color: #8A8378;
+    padding: 12px 20px 18px;
+  }
+  footer {
+    position: sticky;
+    bottom: 0;
+    padding: 12px 20px 20px;
+    background: linear-gradient(to top, #F7F5F0 70%, rgba(247,245,240,0));
+  }
+  #speakBtn {
+    width: 100%;
+    height: 62px;
+    font-family: inherit;
+    font-size: 21px;
+    border-radius: 14px;
+    border: 1px solid #1A5FA8;
+    background: #1A5FA8;
+    color: #FFFFFF;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  #speakBtn .dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #FFFFFF; opacity: .85;
+  }
+  .sheet {
+    position: absolute;
+    inset: 0;
+    background: rgba(31,27,22,.45);
+    display: none;
+    align-items: flex-end;
+    z-index: 10;
+  }
+  .sheet.on { display: flex; }
+  .sheet .panel {
+    width: 100%;
+    background: #FFFFFF;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px 24px;
+  }
+  .sheet h3 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+  .sheet p { margin: 0 0 14px; font-size: 16px; color: #6B655C; line-height: 1.5; }
+  .sheet textarea {
+    width: 100%;
+    min-height: 96px;
+    font-family: inherit;
+    font-size: 20px;
+    line-height: 1.6;
+    padding: 12px 14px;
+    border: 1px solid #CFC8BA;
+    border-radius: 12px;
+    resize: none;
+    background: #FBFAF7;
+  }
+  .sheet .row { display: flex; gap: 10px; margin-top: 14px; }
+  .sheet .row button {
+    flex: 1;
+    height: 58px;
+    font-family: inherit;
+    font-size: 19px;
+    border-radius: 12px;
+    border: 1px solid #CFC8BA;
+    background: #FFFFFF;
+    color: #4A443C;
+    cursor: pointer;
+  }
+  .sheet .row button.send { background: #1A5FA8; border-color: #1A5FA8; color: #FFFFFF; }
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 96px;
+    transform: translateX(-50%);
+    background: rgba(31,27,22,.88);
+    color: #FFFFFF;
+    font-size: 18px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    opacity: 0;
+    transition: opacity .25s;
+    pointer-events: none;
+    z-index: 20;
+  }
+  #toast.on { opacity: 1; }
+  .debugBtn {
+    position: absolute;
+    right: 14px;
+    top: 8px;
+    font-size: 13px;
+    color: #9A9288;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: inherit;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <button class="debugBtn" id="debugBtn">看排序依据</button>
+  <header>
+    <div class="title">社区</div>
+    <div class="loc" id="locText">郑州市 · 金水区</div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button data-level="community" class="on">本小区</button>
+    <button data-level="city">全市</button>
+    <button data-level="nation">全国</button>
+  </nav>
+  <div class="notice" id="notice"></div>
+  <main id="list"></main>
+  <div class="end" id="endText">到底了，明天再来看看</div>
+  <footer>
+    <button id="speakBtn"><span class="dot"></span>按住说话，说一句就发出去</button>
+  </footer>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <h3>说一句</h3>
+    <p>说错了不要紧，发之前能改。发出去以后街坊邻居都能看见。</p>
+    <textarea id="postText" placeholder="比如：家里灯泡坏了，谁家有梯子借我用用"></textarea>
+    <div class="row">
+      <button id="cancelBtn">先不发</button>
+      <button class="send" id="sendBtn">发出去</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+var LEVELS = ["community", "city", "nation"];
+var current = "community";
+var data = {};
+
+var el = {
+  tabs: document.getElementById("tabs"),
+  list: document.getElementById("list"),
+  notice: document.getElementById("notice"),
+  end: document.getElementById("endText"),
+  sheet: document.getElementById("sheet"),
+  postText: document.getElementById("postText"),
+  toast: document.getElementById("toast"),
+  loc: document.getElementById("locText")
+};
+
+function toast(text) {
+  el.toast.textContent = text;
+  el.toast.classList.add("on");
+  setTimeout(function () { el.toast.classList.remove("on"); }, 1800);
+}
+
+function actionOf(post) {
+  if (post.kind === "help") {
+    return post.replies > 0 ? "帮帮她（" + post.replies + " 人回应了）" : "帮帮她";
+  }
+  if (post.kind === "notice") { return "帮我报名"; }
+  return "回应一句";
+}
+
+function render() {
+  var d = data[current];
+  if (!d) { return; }
+  el.notice.textContent = d.notice || "";
+  el.notice.classList.toggle("show", Boolean(d.notice));
+  el.list.innerHTML = "";
+
+  if (!d.posts.length) {
+    el.end.textContent = "这儿还没有人说话，您可以说第一句";
+    return;
+  }
+
+  d.posts.forEach(function (post) {
+    var card = document.createElement("article");
+    card.className = "card " + post.kind;
+
+    var who = document.createElement("div");
+    who.className = "who";
+    who.innerHTML =
+      '<div class="avatar">' + post.nickname.slice(0, 1) + '</div>' +
+      '<div class="name">' + post.nickname + '</div>' +
+      '<div class="where">' + post.region_label + '</div>';
+
+    var text = document.createElement("div");
+    text.className = "text";
+    text.textContent = post.text;
+
+    var acts = document.createElement("div");
+    acts.className = "acts";
+    var btn = document.createElement("button");
+    btn.textContent = actionOf(post);
+    if (post.kind === "help" && post.replies === 0) { btn.className = "primary"; }
+    btn.addEventListener("click", function () {
+      btn.textContent = "已经回应了";
+      btn.className = "done";
+      toast("好，街坊会看到的");
+    });
+    acts.appendChild(btn);
+
+    var score = document.createElement("div");
+    score.className = "score";
+    score.textContent = "score " + post.score + " · " + post.level + " · kind " + post.kind;
+
+    card.appendChild(who);
+    card.appendChild(text);
+    card.appendChild(acts);
+    card.appendChild(score);
+    el.list.appendChild(card);
+  });
+
+  el.end.textContent = d.posts.length + " 条，到底了，明天再来看看";
+}
+
+function load(level) {
+  current = level;
+  Array.prototype.forEach.call(el.tabs.children, function (b) {
+    b.classList.toggle("on", b.dataset.level === level);
+  });
+  if (data[level]) { render(); return; }
+  fetch(level + ".json", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (json) { data[level] = json; render(); })
+    .catch(function () {
+      el.list.innerHTML = '<div class="card"><div class="text">数据没加载上。请用本地服务打开，不要直接双击文件。</div></div>';
+    });
+}
+
+el.tabs.addEventListener("click", function (e) {
+  var btn = e.target.closest("button[data-level]");
+  if (btn) { load(btn.dataset.level); }
+});
+
+document.getElementById("debugBtn").addEventListener("click", function () {
+  document.body.classList.toggle("debug");
+  this.textContent = document.body.classList.contains("debug") ? "收起排序依据" : "看排序依据";
+});
+
+document.getElementById("speakBtn").addEventListener("click", function () {
+  el.sheet.classList.add("on");
+  el.postText.value = "";
+  el.postText.focus();
+});
+document.getElementById("cancelBtn").addEventListener("click", function () {
+  el.sheet.classList.remove("on");
+});
+document.getElementById("sendBtn").addEventListener("click", function () {
+  var text = el.postText.value.trim();
+  if (!text) { toast("还没说呢"); return; }
+  if (text.length > 40) { text = text.slice(0, 40); }
+  el.sheet.classList.remove("on");
+  if (!data[current]) { data[current] = { posts: [], notice: "" }; }
+  data[current].posts.unshift({
+    id: Date.now(),
+    nickname: "我",
+    text: text,
+    kind: "chat",
+    replies: 0,
+    region_label: "幸福里",
+    level: "community",
+    score: "-"
+  });
+  render();
+  toast("发出去了，街坊都能看见");
+});
+
+load("community");
+</script>
+</body>
+</html>

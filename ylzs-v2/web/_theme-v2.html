@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-fs="large">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>千禧年家电说明书 · 样张</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  /* 这一页只是样张，不进部署包（文件名带 _ 前缀，pack.sh 会跳过）。
+     它引的是真实的 app.css，所以看见的就是改完之后的真身，不是画的图。 */
+  body { background: #cfc8b8; }
+  .pv { max-width: 1200px; margin: 0 auto; padding: 26px 18px 70px; }
+  .pv h1 { font-size: 26px; font-weight: 800; letter-spacing: 1px; margin: 0 0 6px; }
+  .pv .lead { font-size: 17px; color: #4a4441; margin: 0 0 26px; max-width: 640px; line-height: 1.6; }
+  .pv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 26px; align-items: start; }
+  .pv .phone { height: 780px; min-height: 0; max-height: 780px; }
+  .pv-h {
+    font-size: 15px; font-weight: 800; letter-spacing: 1px;
+    margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid #3b3530; color: #1e1e1e;
+  }
+  .pv-note { font-size: 15px; color: #4a4441; line-height: 1.7; margin: 10px 0 0; }
+  .pv-note b { color: #1e1e1e; }
+
+  .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .sw { border: 1.5px solid #3b3530; border-radius: 10px; overflow: hidden; }
+  .sw .chip-c { height: 54px; }
+  .sw .nm { font-size: 13px; font-weight: 700; padding: 6px 8px; background: #fbf8f2; color: #1e1e1e; }
+  .sw .hh { font-size: 12px; padding: 0 8px 6px; background: #fbf8f2; color: #5c564e; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+  .keys { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .keys .btn { width: auto; padding: 0 22px; }
+
+  .icogrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 10px; }
+  .icocell {
+    border: 1.5px solid #3b3530; border-radius: 10px; background: #fbf8f2;
+    padding: 12px 6px 8px; text-align: center;
+  }
+  .icocell .svgi { width: 30px; height: 30px; color: #1e1e1e; }
+  .icocell .lb { display: block; font-size: 12px; color: #5c564e; margin-top: 4px; }
+
+  .fsrow { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #b4ad9d; }
+  .fsrow .tag { font-size: 12px; color: #5c564e; width: 92px; flex: 0 0 auto; font-family: ui-monospace, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+<div class="pv">
+
+  <h1>千禧年家电说明书</h1>
+  <p class="lead">
+    左边是改完之后的真实小智页，用的就是 <code>assets/app.css</code> 本体。
+    右边是这套风格的零件：纸墨配色、按下去会陷的键、两笔粗线的图标。
+  </p>
+
+  <div class="pv-grid">
+
+    <!-- ① 真实页面 -->
+    <div>
+      <div class="pv-h">小智页 · 改后</div>
+      <div class="phone">
+
+        <header class="topbar">
+          <a class="iconbtn" href="#" aria-label="去社区">社区</a>
+          <button class="tcenter" type="button">小智<span class="caret" aria-hidden="true">▾</span></button>
+          <span class="spacer"></span>
+          <button class="spk" type="button" aria-pressed="true">
+            <span class="svgi" data-ic="speaker" aria-hidden="true"></span>
+            <span class="spklb">开</span>
+          </button>
+        </header>
+
+        <main class="msgs">
+          <div class="timediv">今天 15:20</div>
+
+          <div class="msg">
+            <div class="avatar av-ai">
+              <svg viewBox="0 0 40 40" aria-hidden="true">
+                <line x1="20" y1="2.4" x2="20" y2="8.2" stroke="#1e1e1e" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="20" cy="22.6" r="13.2" fill="#f2c14e" stroke="#1e1e1e" stroke-width="2.2"/>
+                <circle cx="15.6" cy="21" r="2.3" fill="#1e1e1e"/>
+                <circle cx="24.4" cy="21" r="2.3" fill="#1e1e1e"/>
+                <path d="M14.4 27c1.8 2.6 3.7 3.9 5.6 3.9s3.8-1.3 5.6-3.9" stroke="#1e1e1e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <button class="say" type="button" aria-label="念给我听">
+              <span class="svgi" data-ic="speaker" aria-hidden="true"></span>
+            </button>
+            <div class="bubble">我是小智。这字够大吗？不够我给您再放大点。</div>
+          </div>
+
+          <div class="chips">
+            <button class="chip" type="button">够大了</button>
+            <button class="chip" type="button">再大一点</button>
+            <button class="chip" type="button">太小了</button>
+          </div>
+
+          <div class="msg me">
+            <div class="avatar" aria-hidden="true">我</div>
+            <button class="say" type="button" aria-label="念给我听">
+              <span class="svgi" data-ic="speaker" aria-hidden="true"></span>
+            </button>
+            <div class="bubble">我要挂号北京解放军医院</div>
+          </div>
+
+          <div class="msg">
+            <div class="avatar av-ai">
+              <svg viewBox="0 0 40 40" aria-hidden="true">
+                <line x1="20" y1="2.4" x2="20" y2="8.2" stroke="#1e1e1e" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="20" cy="22.6" r="13.2" fill="#f2c14e" stroke="#1e1e1e" stroke-width="2.2"/>
+                <circle cx="15.6" cy="21" r="2.3" fill="#1e1e1e"/>
+                <circle cx="24.4" cy="21" r="2.3" fill="#1e1e1e"/>
+                <path d="M14.4 27c1.8 2.6 3.7 3.9 5.6 3.9s3.8-1.3 5.6-3.9" stroke="#1e1e1e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <button class="say" type="button" aria-label="念给我听">
+              <span class="svgi" data-ic="speaker" aria-hidden="true"></span>
+            </button>
+            <div class="bubble">找到了。这是解放军总医院的官网，点开就能约。</div>
+          </div>
+
+          <div class="linkcard">
+            <div class="lc-h">
+              <span class="lc-b">官网</span>
+              <span class="lc-t">解放军总医院（301）</span>
+            </div>
+            <div class="lc-u">www.301hospital.com.cn</div>
+            <div class="lc-go">点这里打开</div>
+          </div>
+
+          <div class="tipcard">
+            <div class="tk">小精灵 · 防骗</div>
+            <div class="tt">自称公检法要您转账的，一律挂掉。真警察不会打电话让您转钱。</div>
+            <button class="btn" type="button">看怎么防</button>
+          </div>
+
+          <div class="sysline">已给您女儿发了消息</div>
+        </main>
+
+        <div class="dock">
+          <div class="composer">
+            <input type="text" placeholder="打字，或者说" aria-label="输入">
+            <button class="vbtn" type="button" aria-label="按住说话">
+              <span class="svgi" data-ic="mic" aria-hidden="true"></span>
+            </button>
+            <button class="mbtn" type="button" aria-label="更多">＋</button>
+          </div>
+
+          <div class="fmenu on">
+            <button type="button"><span class="ic svgi" data-ic="album" aria-hidden="true"></span>相册图片</button>
+            <button type="button"><span class="ic svgi" data-ic="camera" aria-hidden="true"></span>拍一张</button>
+            <button type="button"><span class="ic svgi" data-ic="call" aria-hidden="true"></span>打电话</button>
+            <button type="button"><span class="ic svgi" data-ic="file" aria-hidden="true"></span>传文件</button>
+            <button type="button"><span class="ic svgi" data-ic="loc" aria-hidden="true"></span>发位置</button>
+            <div class="moreline">
+              <button type="button"><span class="ic svgi" data-ic="pay" aria-hidden="true"></span>办事</button>
+              <button type="button"><span class="ic svgi" data-ic="memo" aria-hidden="true"></span>记一下</button>
+              <button type="button"><span class="ic svgi" data-ic="elf" aria-hidden="true"></span>小精灵</button>
+            </div>
+          </div>
+        </div>
+
+        <nav class="tabbar">
+          <a href="#"><span class="k svgi" data-ic="home" aria-hidden="true"></span>社区</a>
+          <a href="#" aria-current="page"><span class="k svgi" data-ic="chat" aria-hidden="true"></span>小智</a>
+          <a href="#"><span class="k svgi" data-ic="me" aria-hidden="true"></span>我的</a>
+        </nav>
+
+      </div>
+      <p class="pv-note">
+        <b>看这四处：</b>顶栏底下那道双线（像印刷品的页眉）；
+        按钮上边亮、下边暗，按下去会陷两像素；
+        图标全是两笔粗线，没有一个是彩色表情；
+        时间分隔和系统回执从胶囊改成虚线圈起来的旁注。
+      </p>
+    </div>
+
+    <!-- ② 零件 -->
+    <div>
+      <div class="pv-h">纸墨配色</div>
+      <div class="swatches">
+        <div class="sw"><div class="chip-c" style="background:#f4f1ea"></div><div class="nm">米白纸</div><div class="hh">#f4f1ea</div></div>
+        <div class="sw"><div class="chip-c" style="background:#fbf8f2"></div><div class="nm">卡片</div><div class="hh">#fbf8f2</div></div>
+        <div class="sw"><div class="chip-c" style="background:#1e1e1e"></div><div class="nm">墨黑</div><div class="hh">#1e1e1e</div></div>
+        <div class="sw"><div class="chip-c" style="background:#c24e18"></div><div class="nm">暖橘</div><div class="hh">#c24e18</div></div>
+        <div class="sw"><div class="chip-c" style="background:#2f6b4f"></div><div class="nm">墨绿</div><div class="hh">#2f6b4f</div></div>
+        <div class="sw"><div class="chip-c" style="background:#2e6da4"></div><div class="nm">湖蓝</div><div class="hh">#2e6da4</div></div>
+      </div>
+      <p class="pv-note">
+        正文墨黑对纸底 <b>15:1</b>，白字压暖橘 <b>4.8:1</b>，白字压墨绿 <b>4.9:1</b>，
+        都在 4.5:1 以上。颜色少，所以每处颜色都是有用意的：
+        橘是「该按这里」，绿是「小精灵和声音」，蓝是「老人自己说的」。
+      </p>
+
+      <div class="pv-h" style="margin-top:26px">按键三种状态</div>
+      <div class="keys">
+        <button class="btn primary" type="button">陪我去办事</button>
+        <button class="btn primary" type="button" style="box-shadow:inset 0 1px 0 #8a3210,inset 0 -1px 0 #ec9573;transform:translateY(2px)">按下去</button>
+        <button class="chip" type="button">次按钮</button>
+      </div>
+      <p class="pv-note">
+        第三颗是「按下去」的样子：两条边反转、整体下沉。
+        老人摸过一辈子遥控器，这个反馈不需要教。
+      </p>
+
+      <div class="pv-h" style="margin-top:26px">图标：两笔粗线，没有填充</div>
+      <div class="icogrid">
+        <div class="icocell"><span class="svgi" data-ic="chat" aria-hidden="true"></span><span class="lb">对话</span></div>
+        <div class="icocell"><span class="svgi" data-ic="home" aria-hidden="true"></span><span class="lb">社区</span></div>
+        <div class="icocell"><span class="svgi" data-ic="me" aria-hidden="true"></span><span class="lb">我的</span></div>
+        <div class="icocell"><span class="svgi" data-ic="album" aria-hidden="true"></span><span class="lb">相册</span></div>
+        <div class="icocell"><span class="svgi" data-ic="camera" aria-hidden="true"></span><span class="lb">拍照</span></div>
+        <div class="icocell"><span class="svgi" data-ic="call" aria-hidden="true"></span><span class="lb">电话</span></div>
+        <div class="icocell"><span class="svgi" data-ic="file" aria-hidden="true"></span><span class="lb">文件</span></div>
+        <div class="icocell"><span class="svgi" data-ic="loc" aria-hidden="true"></span><span class="lb">位置</span></div>
+        <div class="icocell"><span class="svgi" data-ic="pay" aria-hidden="true"></span><span class="lb">办事</span></div>
+        <div class="icocell"><span class="svgi" data-ic="memo" aria-hidden="true"></span><span class="lb">记一下</span></div>
+        <div class="icocell"><span class="svgi" data-ic="elf" aria-hidden="true"></span><span class="lb">小精灵</span></div>
+        <div class="icocell"><span class="svgi" data-ic="mic" aria-hidden="true"></span><span class="lb">话筒</span></div>
+        <div class="icocell"><span class="svgi" data-ic="speaker" aria-hidden="true"></span><span class="lb">播报</span></div>
+        <div class="icocell"><span class="svgi" data-ic="search" aria-hidden="true"></span><span class="lb">搜索</span></div>
+        <div class="icocell"><span class="svgi" data-ic="warn" aria-hidden="true"></span><span class="lb">注意</span></div>
+      </div>
+      <p class="pv-note">
+        画的是实物，不是符号：挂号画成单子和笔，位置画成地标针。
+        老人不用先学「齿轮代表设置」这套约定。
+      </p>
+
+      <div class="pv-h" style="margin-top:26px">字号阶梯（默认就是「大」）</div>
+      <div class="fsrow"><span class="tag">--fs-xl 32</span><span style="font-size:32px;font-weight:800">标题</span></div>
+      <div class="fsrow"><span class="tag">--fs-lg 26</span><span style="font-size:26px;font-weight:800">小标题</span></div>
+      <div class="fsrow"><span class="tag">--fs-base 22</span><span style="font-size:22px">正文，一句话只说一件事</span></div>
+      <div class="fsrow"><span class="tag">--fs-sm 18</span><span style="font-size:18px;color:#5c564e">辅助信息</span></div>
+      <p class="pv-note">
+        五档全在设置里调，全局生效。默认这一档已经是 22px，
+        老人第一眼不用去设置页找放大。
+      </p>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>
